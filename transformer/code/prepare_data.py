@@ -1,4 +1,17 @@
-"""Export exhaustive patient paths from existing OT results."""
+"""Export exhaustive patient paths from existing OT results.
+
+Run from the repository root to export ALL patients:
+    python3 transformer/code/prepare_data.py --run CART_0320-0.5-0.5
+
+Default output layout:
+    transformer/data/CART_0320-0.5-0.5/
+        states.csv
+        metadata.json
+        <patient_id>/paths.csv
+
+Omit --patient to include all patients. Omit --output to use the run directory
+shown above. Existing OT results must be available before running this script.
+"""
 import argparse
 import itertools
 import json
