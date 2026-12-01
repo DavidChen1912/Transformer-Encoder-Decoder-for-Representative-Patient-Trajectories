@@ -12,6 +12,11 @@
     "dropout": 0.1,
     "path_chunk_size": 256
   },
+  "PatientAggregator": {
+    "summary_slots": 8,
+    "n_heads": 1,
+    "dropout": 0.1
+  },
   "model": {
     "d_model": 64,
     "n_heads": 4,
