@@ -209,9 +209,7 @@ def main():
             "summary_shape": list(summaries[name].shape),
             "query_shape": [len(value), ec.d_model],
             "output_shape": list(value.shape),
-            "ot_matrix_shape": [len(days[name]) - 1, len(dataset.states), len(dataset.states)],
         } for name, value in outputs.items()],
-        "note": "ot_matrix_shape describes the future head target, not a decoder OT prediction",
     }, indent=2))
 
 
