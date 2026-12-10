@@ -6,8 +6,8 @@ Run from the repository root (random weights; no training or saved files):
 CLI: dataset -> encoder -> patient aggregator -> decoder, for all patients.
 Output per patient: [(visits - 1) * n_states ** 2, d_model].
 Hyperparameters come only from config.json["Decoder"]. Width is inherited from
-Encoder; gap scaling uses the same model.time_scale as dataset.py. The decoder
-shares the encoder's state embedding table. Old model.py/train.py are unchanged.
+Encoder; gap scaling uses the same Dataset.time_scale as dataset.py. The decoder
+shares the encoder's state embedding table. This CLI is inspection-only.
 """
 import argparse
 from dataclasses import asdict, dataclass
@@ -175,7 +175,7 @@ def main():
     ac = AggregatorConfig.from_config(config)
     dc = DecoderConfig.from_config(config)
     torch.manual_seed(config["seed"])
-    dataset = PatientDataset(config["data_dir"], config["model"]["time_scale"])
+    dataset = PatientDataset(config["data_dir"], config["Dataset"]["time_scale"])
     encoder = PathEncoder(len(dataset.states), ec).to(args.device).eval()
     aggregator = PatientAggregator(ec.d_model, ac).to(args.device).eval()
     decoder = EdgeDecoder(encoder.state_embedding, ec.d_model, dataset.time_scale, dc).to(args.device).eval()

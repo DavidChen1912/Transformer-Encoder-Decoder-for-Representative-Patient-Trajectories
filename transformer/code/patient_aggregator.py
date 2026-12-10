@@ -6,7 +6,7 @@ Run from the repository root (random weights; no training or files saved):
 This CLI loads ALL patients, calls the new encoder, and checks aggregation.
 Hyperparameters come only from config.json["PatientAggregator"]. Token width
 is inherited from Encoder, not independently configured here.
-Old model.py/train.py are not changed or connected to this module yet.
+Training uses this module; this standalone CLI is inspection-only.
 """
 import argparse
 from dataclasses import asdict, dataclass
@@ -112,7 +112,7 @@ def main():
     encoder_config = EncoderConfig.from_config(config)
     settings = AggregatorConfig.from_config(config)
     torch.manual_seed(config["seed"])
-    dataset = PatientDataset(config["data_dir"], config["model"]["time_scale"])
+    dataset = PatientDataset(config["data_dir"], config["Dataset"]["time_scale"])
     encoder = PathEncoder(len(dataset.states), encoder_config).to(args.device).eval()
     aggregator = PatientAggregator(encoder_config.d_model, settings).to(args.device).eval()
     masses = {}

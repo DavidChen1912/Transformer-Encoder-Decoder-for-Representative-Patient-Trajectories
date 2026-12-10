@@ -1,4 +1,12 @@
-"""Load one patient's complete path distribution as one sample."""
+"""Load each patient's path distribution as tensors; no embedding is applied.
+
+Inspect ALL patients from the repository root (no training or files saved):
+    python transformer/code/dataset.py --config transformer/config.json
+
+Gap = actual adjacent visit interval in days / config["Dataset"]["time_scale"].
+The scale is shared across patients; it does not assume fixed visit intervals.
+"""
+import argparse
 import json
 import re
 from pathlib import Path
@@ -12,9 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def load_config(path):
     config = json.loads(Path(path).read_text())
-    for key in ("data_dir", "output_dir"):
-        value = Path(config[key])
-        config[key] = str(value if value.is_absolute() else ROOT / value)
+    value = Path(config["data_dir"])
+    config["data_dir"] = str(value if value.is_absolute() else ROOT / value)
+    if not isinstance(config.get("Dataset"), dict) or "time_scale" not in config["Dataset"]:
+        raise ValueError('Config requires Dataset.time_scale for gap preprocessing')
     return config
 
 
@@ -27,7 +36,7 @@ class PatientDataset:
         self.mapping = {state: i for i, state in enumerate(self.states)}
         self.files = sorted(self.directory.glob("*/paths.csv"))
         self.time_scale = float(time_scale)
-        if not self.files or self.time_scale <= 0:
+        if not self.files or not np.isfinite(self.time_scale) or self.time_scale <= 0:
             raise ValueError("Need patient paths and a positive common time scale")
 
     def __len__(self):
@@ -97,3 +106,35 @@ class PatientDataset:
 def to_device(sample, device):
     return {key: value.to(device) if torch.is_tensor(value) else value
             for key, value in sample.items()}
+
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", type=Path, required=True)
+    args = parser.parse_args()
+    config = load_config(args.config)
+    dataset = PatientDataset(config["data_dir"], config["Dataset"]["time_scale"])
+    reports = []
+    for i in range(len(dataset)):
+        sample = dataset[i]
+        days = sample["days"]
+        reports.append({
+            "patient": sample["patient"], "days": days.tolist(),
+            "gaps_scaled": ((days[1:] - days[:-1]) / dataset.time_scale).tolist(),
+            "states_shape": list(sample["states"].shape),
+            "transition_shape": list(sample["transition"].shape),
+            "path_mass_shape": list(sample["weights"].shape),
+            "path_mass_sum": float(sample["weights"].to(torch.float64).sum()),
+            "target_shape": list(sample["target"].shape),
+        })
+    print(json.dumps({
+        "mode": "dataset inspection; ALL patients; no embedding, training, or files saved",
+        "patient_count": len(dataset), "state_ids": dataset.states,
+        "time_scale": dataset.time_scale, "patients": reports,
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
