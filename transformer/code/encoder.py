@@ -5,9 +5,9 @@ Run from the repository root (random weights, no training or saved files):
 
 All encoder hyperparameters come from config.json["Encoder"].
 d_model = state_dim + transition_dim; per-head Q/K/V width = d_model / n_heads.
-Gap preprocessing still uses model.time_scale in dataset.py.
+Gap preprocessing still uses Dataset.time_scale in dataset.py.
 Import PathEncoder and call encoder(all_patient_samples) in the future pipeline.
-The existing model.py/train.py are unchanged and do not yet use this module.
+The training pipeline uses this module; its standalone CLI is inspection-only.
 """
 import argparse
 from dataclasses import asdict, dataclass
@@ -149,7 +149,7 @@ def main():
     config = load_config(args.config)
     settings = EncoderConfig.from_config(config)
     torch.manual_seed(config["seed"])
-    dataset = PatientDataset(config["data_dir"], config["model"]["time_scale"])
+    dataset = PatientDataset(config["data_dir"], config["Dataset"]["time_scale"])
     model = PathEncoder(len(dataset.states), settings).to(args.device).eval()
     reports = []
 

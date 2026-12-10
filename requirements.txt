@@ -8,3 +8,4 @@ scikit-learn
 python-dateutil
 pytz
 torch
+matplotlib
