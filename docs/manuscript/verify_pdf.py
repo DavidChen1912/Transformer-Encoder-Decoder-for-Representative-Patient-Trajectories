@@ -4,7 +4,7 @@ sys.path.insert(0,'/tmp/ot-paper-deps')
 import fitz
 from PIL import Image,ImageOps,ImageDraw
 import numpy as np
-root=Path('/root/scghsom-ot/OT-scGHSOM')
+root=Path(__file__).resolve().parents[2]
 out=root/'docs/manuscript/qa';out.mkdir(exist_ok=True)
 doc=fitz.open(root/'docs/ot_transformer_manuscript.pdf')
 report={'pages':len(doc),'page_audit':[]}
@@ -43,13 +43,15 @@ all_text='\n'.join(page.get_text() for page in doc)
 assert doc.metadata['author']=='JING-WEI CHEN'
 for obsolete in ['Anonymous methods manuscript','Detailed research draft','Empirical evaluation pending','Neural training and comparative biological experiments have not yet been performed']:
  assert obsolete not in all_text, obsolete
-expected={str(path.relative_to(root)) for directory in [root/'chart',root/'docs/chart'] for path in directory.glob('*.png')}
+expected={str(path.relative_to(root)) for directory in [root/'chart',root/'docs/chart',root/'docs/charts'] for path in directory.glob('*.png')}
 placed=set(re.findall(r'^@image (.+)$',source,re.M))
+expected.discard('chart/project-workflow.png')
+expected.difference_update('docs/chart/'+name for name in ('structure-objective.png', 'coverage-loss.png', 'complexity-loss.png'))
 assert expected==placed,(expected-placed,placed-expected)
-large_sizes={Image.open(path).size for path in (root/'docs/manuscript/figures').glob('placed-*.png')} 
+large_sizes={Image.open(root/'docs/manuscript/figures'/('placed-'+Path(path).name)).size for path in placed}
 assert sum(1 for page in doc for image in page.get_images() if (image[2],image[3]) in large_sizes)==len(expected)
-vectors=sorted((root/'docs/manuscript/figures').glob('equation-*.pdf'))
-assert len(vectors)==30
+equations=len(re.findall(r'^\$\$', source, re.M))
+vectors=[root/'docs/manuscript/figures'/f'equation-{index:02d}.pdf' for index in range(1,equations+1)]
 for file in vectors:
  with fitz.open(file) as equation_pdf:
   assert equation_pdf[0].get_text().strip(), file
@@ -62,7 +64,7 @@ report['vector_equations']=len(vectors)
 report['math_font']='STIX; embedded vector font outlines/text, not raster equation images'
 report['obsolete_banners']='absent'
 (out/'verification.json').write_text(json.dumps(report,indent=2))
-print('PASS: 30 vector STIX equations; all 10 figures; author; obsolete banners; margins and analytical checks.')
+print(f'PASS: {equations} vector STIX equations, {len(expected)} figures, author, margins, and analytical checks.')
 
 
 # Final typography and layout regression checks.
@@ -74,26 +76,24 @@ for block in source.split('\n\n'):
  prose=re.sub(r'\$[^$]+\$|`[^`]+`','',block)
  raw_math.extend(re.findall(r'\b[A-Za-z]_[A-Za-z0-9]+\b',prose))
 assert not raw_math, raw_math
-# The architecture and its caption may not overlap any colored node rectangle.
-caption_collisions=[]
-for number,page in enumerate(doc,1):
- captions=[fitz.Rect(b[:4]) for b in page.get_text('blocks') if str(b[4]).startswith('Figure 5.')]
- for item in page.get_drawings():
-  fill=item.get('fill')
-  if fill is None:continue
-  palette=[(0.8588,0.9176,0.9961),(0.9961,0.9529,0.7804),(0.8627,0.9882,0.9059)]
-  if not any(max(abs(float(v)-float(w)) for v,w in zip(fill,c))<0.015 for c in palette):continue
-  rect=item['rect']
-  if rect.width<60 or rect.height<15:continue
-  for caption in captions:
-   overlap=rect & caption
-   if overlap.width>1 and overlap.height>1:caption_collisions.append(number)
-assert not caption_collisions,caption_collisions
+# Each figure caption must share a page with its embedded illustration.
+all_captions = set()
+for page in doc:
+    figure_rects = [info['bbox'] for info in page.get_image_info() if (info['width'],info['height']) in large_sizes]
+    for block in page.get_text('blocks'):
+        match = re.match(r'Figure (\d+)\.', block[4])
+        if match:
+            assert any(0 <= block[1] - rect[3] < 20 for rect in figure_rects), (page.number + 1, block)
+            all_captions.add(int(match[1]))
+assert all_captions == set(range(1,len(expected)+1)), all_captions
+for section in ['Methods A, B, and C', 'Coverage across edge budgets', '9. Results', 'Parameter updates during structure training', '10.1214/23-AAP1969', '10.1038/s41467-021-25133-1']:
+    assert section in all_text, section
+
 report['display_math_nominal_points']=11.5
 report['inline_math_points']={'body':10.5,'tables':8}
 report['inline_math_resolution_dpi']=600
 report['raw_inline_math_identifiers']=raw_math
-report['architecture_caption_collisions']=caption_collisions
+report['figure_captions_verified']=sorted(all_captions)
 report['intro_figure_on_first_page']=True
 (out/'verification.json').write_text(json.dumps(report,indent=2))
-print('PASS: first-page figure, inline notation, constant equation size policy, and architecture-caption separation.')
+print('PASS: first-page figure, inline notation, constant equation size policy, and image-caption placement.')

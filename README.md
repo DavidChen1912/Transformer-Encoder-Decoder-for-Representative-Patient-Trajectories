@@ -16,7 +16,7 @@ We build patient-specific representative trajectories with a backbone and import
 - **Optimal transport:** estimate population flow between adjacent visits and derive mass-weighted candidate paths.
 - **Transformer Encoder Decoder:** summarize the candidate paths into each patient's representative backbone and important branches.
 
-![Project workflow: scGHSOM clustering, followed by optimal transport, followed by Transformer Encoder Decoder.](chart/project-workflow.png)
+![Shared cell states feed adjacent-visit optimal transport and a Transformer encoder-decoder, followed by a comparison of three training methods.](docs/charts/study-overview.png)
 
 # [More information: Transformer architecture and training](docs/transformer.md)
 
@@ -38,44 +38,34 @@ For each patient, solve OT between adjacent observed visits. The resulting popul
 
 ### Transformer Encoder Decoder Architecture
 
-```mermaid
-flowchart TD
-    I["Input: patient paths and shared state IDs"] --> EM["Embedding + positional encoding"]
-    EM --> E1["Encoder block 1"]
-    E1 --> E2["Encoder block 2"]
-    E2 --> EO["Encoder output: contextual path tokens"]
-    EO --> P["Processing: mean pooling + mass-aware aggregation"]
-    P --> D["Decoder block 1"]
-    EQ["Temporal-edge queries"] --> D
-    D --> H1["Head 1: predict OT matrices"]
-    D --> H2["Head 2: representative backbone and branches"]
-    H1 -. "Stage 1: OT-loss backpropagation" .-> E1
+![Shared encoder, patient aggregator, decoder, and two task heads. Solid arrows show forward routes and dashed arrows show which modules receive gradients.](docs/charts/tensor-flow.png)
 
-    classDef encoder fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef processing fill:#fef3c7,stroke:#b45309,color:#451a03
-    classDef decoder fill:#dcfce7,stroke:#15803d,color:#052e16
-    class I,EM,E1,E2 encoder
-    class EO,P,EQ processing
-    class D,H1,H2 decoder
-```
+The encoder processes each patient's weighted OT paths. The patient aggregator combines path vectors using their masses, and the decoder produces one representation per candidate transition. The OT head reconstructs adjacent transport matrices, and the structure head scores edges for the representative graph.
 
-- **Input:** all candidate paths for one patient, state IDs, conditional transition probabilities, actual visit gaps, and full-path masses.
-- **Encoder:** two four-head Transformer blocks encode each path. Mean pooling and mass-aware cross-attention form patient summaries.
-- **Decoder:** temporal-edge queries read those summaries to produce patient-conditioned edge representations.
-- **Two heads:** first reconstruct OT, then select representative edges with a mass-coverage and complexity objective.
+### Three training methods
 
-| Training stage | Purpose | Parameters updated |
-|---|---|---|
-| OT reconstruction | Preserve the original transport distribution using KL loss | Shared encoder-decoder and OT head |
-| Representative structure | Retain important path mass with fewer edges | Structure head; shared network frozen |
+- **A · Direct end-to-end.** Train the shared network and structure head from scratch.
+- **B · Pretrain and freeze.** Reconstruct OT first, then freeze the shared network and train only the structure head.
+- **C · Pretrain and fine-tune.** Start from the same OT checkpoint as B and fine-tune the shared network with the structure head.
 
-All patients train one shared model and receive individual graphs. The highest-original-mass retained path designates the backbone; connected retained edges supply branches. Coverage and excluded mass make the compression explicit. Patient-group labels are used afterward for comparison.
+| Module | A | B | C |
+| --- | --- | --- | --- |
+| Encoder | Updated | Frozen | Updated |
+| Patient aggregator | Updated | Frozen | Updated |
+| Decoder | Updated | Frozen | Updated |
+| OT head | Unused | Inactive | Inactive |
+| Structure head | Updated | Updated | Updated |
+
+The table shows parameter updates during structure training. B and C update the shared network and OT head during pretraining. The benchmark compares how much complete-path mass each method retains at the same edge budget.
 
 ### Inside an encoder block
 
 ![Two-row pre-LayerNorm encoder block with attention, FFN, and two residual connections.](docs/chart/encoder-block.png)
 
+### One optimizer step per cohort pass
+
+Process patients individually and backpropagate each patient's loss divided by nine. After all nine patients contribute, clip the accumulated gradients and take one AdamW step.
+
+![Accumulate scaled gradients from nine patients with fixed weights, then clip gradients and take one AdamW step.](docs/charts/patient-gradient-accumulation.png)
+
 # [Read full manuscript](docs/ot_transformer_manuscript.pdf) · [Download PDF](https://github.com/DavidChen1912/OT-scGHSOM/raw/refs/heads/main/docs/ot_transformer_manuscript.pdf)
-
-
-
