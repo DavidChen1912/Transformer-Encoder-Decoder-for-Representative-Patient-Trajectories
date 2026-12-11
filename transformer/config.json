@@ -64,5 +64,24 @@
     "early_stopping_min_delta": 1e-05,
     "model_root": "transformer/model/frozen_path",
     "results_root": "transformer/results/frozen_path"
+  },
+  "train_ot_path": {
+    "lambda_complexity": 0.1,
+    "initial_gate": 0.9,
+    "optimizer": "adamw",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "gradient_clip": 1.0,
+    "max_epochs": 1000,
+    "eval_every": 1,
+    "early_stopping_patience": 100,
+    "early_stopping_min_delta": 1e-05,
+    "model_root": "transformer/model/ot_path",
+    "results_root": "transformer/results/ot_path"
   }
 }
