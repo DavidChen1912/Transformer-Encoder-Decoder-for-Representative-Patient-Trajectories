@@ -64,8 +64,12 @@ def evaluate(model, patients, device, penalty):
 
 
 def run_training(config, device, name):
+    return run_structure_training(config, device, name)
+
+
+def run_structure_training(config, device, name, *, stage="ot_path", initialize=None):
     import matplotlib  # Validate plotting dependency before starting the run.
-    settings = config["train_ot_path"]
+    settings = config[f"train_{stage}"]
     if not name or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
         raise ValueError("Supply a valid experiment --name")
     for key in ("max_epochs", "eval_every", "early_stopping_patience"):
@@ -88,6 +92,7 @@ def run_training(config, device, name):
     patients = [dataset[index] for index in range(len(dataset))]
     torch.manual_seed(config["seed"])
     model = PathStructureModel(len(dataset.states), config, settings["initial_gate"]).to(device)
+    initialization = initialize(model, dataset) if initialize is not None else {}
     optimizer = make_optimizer(model, settings)
     penalty = settings["lambda_complexity"]
 
@@ -105,6 +110,7 @@ def run_training(config, device, name):
     figures.mkdir()
     names = [sample["patient"] for sample in patients]
     provenance = {
+        **initialization,
         "input_sha256": inputs,
         "state_ids": dataset.states,
         "time_scale": scale,
@@ -112,7 +118,7 @@ def run_training(config, device, name):
 
     def save(filename, epoch, metrics):
         payload = {
-            "stage": "ot_path", "format_version": 1,
+            "stage": stage, "format_version": 1,
             "model": model.state_dict(), "config": config,
             "epoch": epoch, "metrics": metrics, "provenance": provenance,
         }
