@@ -2,7 +2,7 @@
 
 From the repository root:
     python transformer/code/train_ot_reconstruction.py --config transformer/config.json
-    python transformer/code/train_ot_reconstruction.py --config transformer/config.json --device cuda --name d64-slots8
+    python transformer/code/train_ot_reconstruction.py --config transformer/config.json --device cuda --name version1
 
 Executing this CLI STARTS TRAINING. Existing encoder/aggregator/decoder CLIs
 remain inspection-only. Hyperparameters: config["train_ot_reconstruction"].
