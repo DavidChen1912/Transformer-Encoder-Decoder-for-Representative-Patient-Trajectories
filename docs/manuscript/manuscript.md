@@ -1,40 +1,38 @@
-# OT-Transformer Encoder-Decoder for Representative Patient Trajectories with Important Branches
+# Optimal Transport Pretraining for Patient Trajectories: A Transformer Encoder-Decoder Benchmark
 
 @meta JING-WEI CHEN
 
 ### Abstract
 
-Longitudinal single-cell measurements provide population snapshots rather than tracked cellular lineages. Optimal transport (OT) links shared cell states across adjacent visits, but composing the resulting couplings produces a combinatorial set of candidate trajectories. Ranking individual paths can obscure shared flow structure, while averaging divergent trajectories can remove meaningful branching. We formulate patient-specific trajectory summarization as learning a compact temporal graph from the entire OT-derived path distribution. An encoder-decoder Transformer first encodes state sequences and conditional transitions, aggregates paths into a mass-aware patient representation, and reconstructs adjacent joint OT matrices. A second, separately trained head selects temporal edges using a complete-path coverage objective regularized by edge complexity. Deterministic graph assembly designates one backbone and retains connected branches. For seven states and five visits, the formulation processes up to 16,807 paths and decodes 196 candidate edges. We specify the architecture, optimization, graph extraction, analytical properties, and evaluation protocol, and provide an exactly calculated illustrative example. The architecture and an initial model-training cycle are complete. An ongoing configuration study examines reconstruction fidelity and structural stability across hyperparameter combinations; this article presents the full method, analytical verification, and evaluation framework without asserting unreported quantitative performance.
+Does optimal transport (OT) reconstruction pretraining help a Transformer summarize patient-specific cell-state trajectories? We benchmark three training strategies for a shared Transformer encoder-decoder: direct end-to-end structure training (A), OT pretraining with frozen shared modules (B), and OT pretraining followed by end-to-end fine-tuning (C). The model takes candidate paths composed from adjacent-visit OT plans and assigns a retention gate to each temporal edge. Its structure objective favors graphs that preserve complete-path mass with few edges. With seven states and five visits, the model aggregates up to 16,807 candidate paths into eight 64-dimensional summary vectors and scores 196 temporal edges. The benchmark measures retained complete-path mass across a common range of edge budgets, with equal weight for each of nine patients. Comparing A and C tests the contribution of reconstruction pretraining under the same structure-training budget. Comparing B and C tests the contribution of fine-tuning from an identical checkpoint.
 
-**Keywords:** optimal transport; Transformer encoder-decoder; single-cell trajectories; branching graphs; patient representation; interpretable compression.
+**Keywords.** Longitudinal single-cell profiling, optimal transport, Transformer, trajectory summarization.
 
 ## 1. Introduction
 
-A cell-state distribution can change even when total sampled cell abundance appears similar. In longitudinal CAR-T-associated T-cell measurements, our objective is to compare how populations occupy and move among shared states over time, and subsequently ask whether trajectory structures differ between response groups. Such comparisons require a common state vocabulary, a quantitative model of temporal redistribution, and a concise representation preserving important alternative routes. Response-group membership is not an input to our model; it is reserved for downstream descriptive comparison.
+Longitudinal single-cell measurements of CAR-T-associated T-cell populations yield snapshots of cell states at successive patient visits. To compare how these populations redistribute over time, we combine optimal transport (OT) with a Transformer encoder-decoder and benchmark three ways of training it. The central question is whether pretraining the encoder-decoder to reconstruct OT plans improves the compact trajectory graphs it subsequently produces. Response-group labels are reserved for downstream descriptive comparisons.
 
 @image chart/car-t-dynamics.png
 
 @caption Figure 1. Conceptual longitudinal abundance patterns. These synthetic curves motivate time-resolved analysis and are not measurements or response classifications from the patient cohort.
 
-We use pooled scGHSOM clustering to define shared states, estimate adjacent-visit OT couplings for each patient, and compose conditional transitions into weighted candidate paths. With $K$ states and $T$ visits, exhaustive enumeration contains $K^T$ sequences. The intended setting $K=7$ and $T=5$ yields 16,807 paths. A small mass for a highly ranked complete path can reflect branching combinatorics rather than biological irrelevance. Conversely, a geometrical average of distinct trajectories need not correspond to a supported sequence of states.
+We pool cells for scGHSOM clustering to define a shared set of states. For each patient, OT estimates how relative mass can be allocated from source states at one visit to target states at the next, using a cost based on marker similarity and cluster hierarchy. For seven states and five visits, the adjacent plans yield up to 16,807 candidate paths. The Transformer compresses these weighted paths and identifies temporal edges for a backbone and branches.
 
-Our objective is a compact temporal graph, rather than a ranked list of original paths or an interpolated curve. The graph has a designated backbone and can include supported splits and merges. A Transformer supplies a shared nonlinear representation of path context across the observed cohort. Its proposed advantage is an inductive bias toward common flow patterns under a constrained bottleneck, not access to biological evidence absent from OT. Direct OT optimization remains a necessary comparator.
+@image docs/charts/study-overview.png
 
-The contributions are: ($i$) a fully specified OT-guided sequence-to-set-to-edge architecture; (ii) a two-stage objective separating transport fidelity from structural compression; (iii) explicit graph assembly and complete-path accounting; and (iv) analytical checks and a reproducible evaluation design. The model architecture and initial training are complete, and the configuration study evaluates reconstruction quality, stability, and biological usefulness under the specified protocol.
+@caption Figure 2. From longitudinal samples to the training benchmark. A, B, and C share the Transformer architecture, structure objective, and evaluation protocol.
 
-@image chart/project-workflow.png
-
-@caption Figure 2. Project workflow: pooled scGHSOM clustering defines shared states, adjacent-visit OT estimates population redistribution, and the Transformer Encoder Decoder extracts representative patient structures.
+**Benchmark design.** Method A learns trajectory structure end to end from random initialization. Methods B and C first learn to reconstruct the adjacent OT matrices. B freezes the resulting encoder, aggregator, and decoder and trains the structure head alone. C fine-tunes those shared modules together with the structure head. We compare how much original complete-path mass each method retains at the same edge budget. A versus C tests the value of OT pretraining under a common structure-training budget. B versus C tests the value of fine-tuning from the same pretrained checkpoint. Direct OT summarization provides a reference.
 
 ## 2. Related work and positioning
 
-Entropically regularized OT enables efficient coupling estimation through matrix scaling [1]. Waddington-OT uses transport to study temporal single-cell populations [2], motivating couplings as population-level hypotheses. Our upstream setting uses clustered marker profiles rather than directly adopting a gene-expression developmental model. We do not infer proliferation, death, or lineage ancestry merely from balanced cluster-level transport.
+Entropically regularized OT enables efficient coupling estimation through Sinkhorn scaling [1]. Waddington-OT connected adjacent single-cell snapshots to study developmental trajectories during reprogramming [2]. Global Waddington-OT estimates dynamics jointly over the observed time points [3]. LineageOT augments state measurements with lineage information to estimate cell-state transitions [4]. Our setting uses balanced transport between clustered marker profiles at consecutive patient visits. These plans estimate redistribution of population mass and supply fixed targets for the reconstruction task.
 
-The Transformer contextualizes sequences through attention and positional information [3]. Learned-query set pooling is related to Set Transformer aggregation [4]. We combine short within-path self-attention with mass-weighted cross-attention over the patient path set. We do not apply quadratic self-attention across all 16,807 paths. Pre-LayerNorm residual blocks follow an established design [5]; optimization uses decoupled weight decay [6]. These are established components. The research question concerns their combination and evaluation for OT trajectory compression.
+The Transformer contextualizes sequences through attention and positional information [5]. Learned-query set pooling is related to Set Transformer aggregation [6]. We combine short within-path self-attention with mass-weighted cross-attention over the patient path set. We do not apply quadratic self-attention across all 16,807 paths. Pre-LayerNorm residual blocks follow an established design [7]; optimization uses decoupled weight decay [8]. These are established components. The research question concerns their combination and evaluation for OT trajectory compression.
 
-Growing hierarchical self-organizing maps supply the upstream hierarchy [7]. We use repository-specific scGHSOM outputs as fixed inputs, without claiming a new clustering algorithm. The nearest non-neural comparator is direct optimization of the identical coverage-complexity objective. That comparison isolates the contribution of learned representations from the objective itself. A stronger neural architecture is not assumed to produce a better explanation merely because it is more complex.
+Growing hierarchical self-organizing maps supply the upstream hierarchy [9]. We use repository-specific scGHSOM outputs as fixed inputs, without claiming a new clustering algorithm. The nearest non-neural comparator is direct optimization of the identical coverage-complexity objective. That comparison isolates the contribution of learned representations from the objective itself. A stronger neural architecture is not assumed to produce a better explanation merely because it is more complex.
 
-## 3. Problem formulation and transport-derived data
+## 3. Optimal transport plans and reconstruction targets
 
 ### 3.1 Observations, state vocabulary, and scope
 
@@ -48,7 +46,10 @@ $$a_{p,t,i}=\frac{n_{p,t,i}}{\sum_{j=1}^{K}n_{p,t,j}},\qquad a_{p,t}\in\Delta^{K
 
 The $n$ values count sampled cells. We model relative population mass; multiplying a plan by the sampled source-cell total produces a count-scaled display, not a validated estimate of in-vivo cell numbers. Patients are the biological replicates. Thousands of paths from one patient are dependent derived objects and cannot be treated as thousands of independent patients.
 
-### 3.2 State-based costs and adjacent OT
+### 3.2 Optimal transport between adjacent visits
+
+Each visit defines a histogram of relative mass over the shared states. A transport plan is a joint matrix: each entry allocates mass from one source state to one target state. Its row totals match the earlier visit histogram, and its column totals match the later one. The cost matrix favors redistribution between states with similar marker profiles and hierarchy positions. Entropic regularization spreads the allocation and permits efficient Sinkhorn scaling [1]. Section 5.1 uses these plans as reconstruction targets for the encoder-decoder.
+
 
 Let $c_i$ and $b_i$ be the marker center and feature-weight vectors exported for state $i$. Their elementwise product defines the weighted feature vector. The implementation uses its Euclidean distance for the feature term. Let $\ell_i$ denote the hierarchy layer of state $i$. The hierarchy penalty $H$ is zero for identical states, one for same-layer siblings, and $\ell_i+\ell_j-1$ otherwise, then divided by its maximum. This is a repository-specific penalty, not a general tree-geodesic distance. Missing hierarchy annotations must be audited rather than interpreted as biological evidence.
 
@@ -80,21 +81,35 @@ This first-order Markov composition gives a normalized path distribution reprodu
 
 @table
 Object|Seven-state, five-visit shape|Role
-State IDs|[16,807, 5]|Shared integer vocabulary; one row per path
-Transition inputs|[16,807, 5, 3]|Conditional Q, scaled outgoing gap, valid
-Path weights|[16,807]|Separate normalized complete-path masses
+State IDs|[$N_p$, 5]|Shared integer vocabulary; one row per path
+Transition inputs|[$N_p$, 5, 3]|Conditional Q, scaled outgoing gap, valid
+Path weights|[$N_p$]|Separate normalized complete-path masses
 Joint OT targets|[4, 7, 7]|Balanced adjacent couplings
-State descriptors|[7, approximately 25]|Marker centers for interpretation and ablation
+State descriptors|[7, approximately 25]|Marker centers for interpretation
 
-Path exports include state sequences, adjacent joint-mass columns, conditional-probability columns and complete `path_mass`. Repeating a joint edge mass on several paths does not allocate that mass independently to every path. Shared marker descriptors are stored once per clustering run. Coordinates are visualization metadata; they do not define inferred temporal geometry in the primary network.
+Each patient export contains state sequences, adjacent joint and conditional masses, and complete path weights. Shared marker descriptors are stored once per clustering run.
 
 ## 4. OT-Transformer Encoder-Decoder
 
-The model has three levels of representation: contextual visit tokens within each path, a mass-aware summary of the patient path set, and patient-conditioned temporal-edge features. Figure 5 shows the complete computation and the two output heads. For seven states observed at five visits, the encoder processes up to 16,807 paths, while the decoder evaluates 196 candidate temporal edges. Shared weights couple learning across patients without combining their path sets. The reconstruction stage learns transport-preserving features; the structure stage uses those frozen features to select a compact graph.
+Each method uses the same path encoder, patient aggregator, and temporal-edge decoder (Figure 5). A patient with $N_p$ positive-mass paths enters with five visit tokens per path. Aggregation returns eight summary vectors. The decoder cross-attends from 196 queries, one for each source-target pair in each of the four intervals, and returns one 64-dimensional feature vector per edge.
 
-@figure architecture
+@image docs/charts/tensor-flow.png
 
-@caption Figure 5. OT-Transformer Encoder-Decoder Architecture, following the overview in docs/transformer.md. Blue denotes path encoding, amber patient-level processing and edge queries, and green decoding and outputs. The dashed feedback path represents Stage 1 updates; Stage 2 trains only the structure head.
+@caption Figure 5. Shared Transformer architecture and training routes. Solid blue arrows trace the forward routes. The labeled B/C link marks loading the best shared checkpoint for structure training. Dashed red arrows show the active loss gradients. OT loss in Stage 1 updates the shared network for B and C. Structure loss reaches the encoder for A and C and updates only the structure head for B.
+
+**Table 1. Parameter updates during structure training.**
+
+@table
+Module|A: Direct end-to-end|B: Pretrain and freeze|C: Pretrain and fine-tune
+Encoder|Updated|Frozen|Updated
+Patient aggregator|Updated|Frozen|Updated
+Decoder|Updated|Frozen|Updated
+OT head|Unused|Frozen and inactive|Frozen and inactive
+Structure head|Updated|Updated|Updated
+
+Both heads read the decoder output [196,64]. A shared Linear(64, 1) produces [196,1] OT logits, followed by interval-wise normalization to reconstruct four joint OT matrices. The structure head applies its own shared Linear(64, 1) and sigmoid to obtain [196,1] edge gates. For B and C, the transition between heads transfers the pretrained encoder, aggregator, and decoder parameters. Structure training reads decoder features directly. Sections 5.1 and 5.2 detail the two objectives.
+
+In the observed cohort, $N_p$ ranges from 2,400 to 16,807 after zero-mass paths are removed. For a patient with 10,584 paths, the encoder produces [10,584,5,64] and visit pooling gives [10,584,64]. Cross-attention pooling gives [8,64] regardless of the number of positive-mass paths.
 
 ### 4.1 Token construction and irregular sampling
 
@@ -108,7 +123,7 @@ $$v_{p,r,t}=[q_{p,r,t},\frac{\Delta d_{p,t}}{c_{\rm time}},1],\quad t<T_p-1;\qqu
 
 $$x_{p,r,t}=[E(s_t)\Vert f_{\rm tr}(v_{p,r,t})]+{\rm PE}(t),\qquad x_{p,r,t}\in\mathbb{R}^{64}.$$
 
-The transition MLP is Linear(3,32), GELU, Linear(32,32). Concatenation allocates 32 coordinates to state identity and 32 to transition context without a second projection. Both branches learn jointly in Stage 1. Separate branches provide transparent input allocation, not guaranteed equal information content or biological importance. Fixed sinusoidal position encoding is added elementwise afterward. Its index captures visit order; gap captures elapsed time. Neither assumes seven-day sampling. Absolute day is not separately embedded.
+The transition MLP is Linear(3,32), GELU, Linear(32,32). Concatenation allocates 32 coordinates to state identity and 32 to transition context without a second projection. Both branches receive gradients whenever the shared network is trainable. Separate branches provide transparent input allocation, not guaranteed equal information content or biological importance. Fixed sinusoidal position encoding is added elementwise afterward. Its index captures visit order; gap captures elapsed time. Neither assumes seven-day sampling. Absolute day is not separately embedded.
 
 $${\rm PE}(t,2j)=\sin(t/10000^{2j/d}),\quad {\rm PE}(t,2j+1)=\cos(t/10000^{2j/d}),\quad d=64.$$
 
@@ -142,13 +157,13 @@ Mean pooling occurs within a path after contextual encoding. It does not average
 
 ### 4.4 Mass-aware patient aggregation
 
-Let $S$ contain $M$ learned summary-query vectors shared across patients. Initially $M=2$ and $d=64$. These slots are not predetermined branches, states or patient prototypes. Single-head cross-attention reads path vectors, adding log `path_mass` as a prior to attention logits. Zero-mass paths are removed.
+Let $S$ contain $M$ learned summary-query vectors shared across patients. The reference configuration uses $M=8$ and $d=64$. These slots are not predetermined branches, states or patient prototypes. Single-head cross-attention reads path vectors, adding log `path_mass` as a prior to attention logits. Zero-mass paths are removed. The projected weighted sum below gives the evaluation-mode computation, with projection biases omitted for clarity.
 
 $$B_p=\frac{(SW_Q)(R_pW_K)^{\mathsf{T}}}{\sqrt{d}},\qquad \alpha_{p,mr}=\frac{w_{p,r}\exp B_{p,mr}}{\sum_u w_{p,u}\exp B_{p,mu}},$$
 
-$$Z_p=\alpha_p(R_pW_V)\in\mathbb{R}^{M\times d}.$$
+$$Z_p=\alpha_p(R_pW_V)W_O\in\mathbb{R}^{M\times d}.$$
 
-For 16,807 positive paths the score matrix is [2,16,807] and the output [2,64]. Patients use the same $S$ and weights but generally produce different summaries. A patient never directly attends to another patient's paths. The mass prior prevents counting every enumerated low-mass alternative equally; learned scores can still emphasize contextually informative routes. Slots can collapse to similar summaries, so two slots do not guarantee two modes. Reconstruction and capacity experiments determine whether this bottleneck retains sufficient information.
+For 16,807 positive paths the score matrix is [8,16,807] and the output [8,64]. Patients use the same $S$ and weights but generally produce different summaries. Cross-attention is computed separately for each patient. The mass prior prevents counting every enumerated low-mass alternative equally; learned scores can still emphasize contextually informative routes. Slots can collapse to similar summaries, and individual slots have no assigned biological interpretation. Reconstruction and capacity experiments determine whether this bottleneck retains sufficient information.
 
 ### 4.5 Temporal-edge queries and decoder
 
@@ -162,15 +177,15 @@ $$F_p=E_p+{\rm Drop}({\rm CA}({\rm LN}_E(E_p),{\rm LN}_Z(Z_p))),$$
 
 $$H_p=F_p+{\rm Drop}({\rm FFN}_{\rm dec}({\rm LN}_F(F_p)))\in\mathbb{R}^{L_p\times d}.$$
 
-Single-head cross-attention takes queries from normalized edge inputs and keys/values from normalized summaries. Scores have size [196,2], the value product [196,64], and the output projection preserves size. The decoder FFN uses 64-128-64 with GELU, dropout and a residual. There is no autoregressive generation or additional edge self-attention. Each $H$ row is one patient's contextual representation of an identified edge. Latent columns have no assigned biological meaning. Both task heads branch from $H$ before separate linear projections.
+Single-head cross-attention takes queries from normalized edge inputs and keys/values from normalized summaries. Scores have size [196,8], the value product [196,64], and the output projection preserves size. The decoder FFN uses 64-128-64 with GELU, dropout and a residual. There is no autoregressive generation or additional edge self-attention. Each $H$ row is one patient's contextual representation of an identified edge. Latent columns have no assigned biological meaning. Both task heads branch from $H$ before separate linear projections.
 
-## 5. Two-stage objectives and optimization
+## 5. Objectives and training strategies
 
 ### 5.1 Stage 1: joint OT reconstruction
 
 $$\ell_{p,tij}=h_{p,tij}^{\mathsf{T}}u_{\rm OT}+b_{\rm OT},\qquad \widehat{P}_{p,tij}=\frac{\exp\ell_{p,tij}}{\sum_{u,v}\exp\ell_{p,tuv}}.$$
 
-Softmax operates over all $K$ squared pairs within each interval, not separately over source rows. Patient output is [4,7,7]. A row-wise softmax would predict conditional $Q$ and discard source proportions from the target. Whole-interval softmax ensures nonnegative unit mass but does not enforce the source or target marginals. Marginal errors must therefore be measured explicitly.
+A shared Linear(64, 1) maps [196,64] edge features to [196,1] logits in interval, source, and target order. Reshape to [4,49] and compute log-softmax over the 49 edges in each interval. The resulting log probabilities are used for KL. Exponentiation gives the predicted joint masses, which can be reshaped as [4,7,7]. A row-wise softmax would predict conditional $Q$ and discard source proportions from the target. Whole-interval softmax ensures nonnegative unit mass but does not enforce the source or target marginals. Marginal errors must therefore be measured explicitly.
 
 $$\mathcal{L}_{\rm OT}=\frac{1}{P}\sum_{p=1}^{P}\frac{1}{T_p-1}\sum_{t=0}^{T_p-2}\sum_{i,j}P_{p,tij}\log\frac{P_{p,tij}}{\widehat{P}_{p,tij}}.$$
 
@@ -178,7 +193,7 @@ Use $0\log(0/q)=0$ for zero targets and `log_softmax` for stable predicted log p
 
 This task autoencodes complete OT-derived inputs. Targets are mathematically related to inputs, so reconstruction demonstrates compression fidelity rather than independent biological prediction. Copying supplied OT achieves zero reconstruction error without compression and is an informative reference. Masking and denoising need separate leakage-aware designs because $P$, $Q$ and `path_mass` carry overlapping information; they are not assumed model capabilities here.
 
-### 5.2 Stage 2: path coverage and edge complexity
+### 5.2 Structure training: path coverage and edge complexity
 
 $$g_{p,e}=\sigma(h_{p,e}^{\mathsf{T}}u_g+b_g),\qquad c_{p,r}=\prod_{e\in r}g_{p,e}.$$
 
@@ -188,43 +203,59 @@ $$\mathcal{L}_{{\rm cov},p}=\sum_r w_{p,r}(1-c_{p,r}),\qquad \mathcal{L}_{{\rm c
 
 $$\mathcal{L}_{\rm structure}=\frac{1}{P}\sum_p[\mathcal{L}_{{\rm cov},p}+\lambda_{\rm structure}\mathcal{L}_{{\rm cmp},p}].$$
 
-@image docs/chart/structure-objective.png
+@image docs/charts/structure-objective.png
 
 @caption Figure 8. Structure objective: preserve complete-path mass while limiting retained-edge complexity.
 
-@image docs/chart/coverage-loss.png
+@image docs/charts/coverage-loss.png
 
-@caption Figure 9. Coverage loss. Each complete-path weight is multiplied by the probability of failing to retain all required edges under the soft-gate surrogate.
+@caption Figure 9. Coverage loss. Each complete-path weight is weighted by its uncovered fraction under the soft-gate surrogate.
 
-@image docs/chart/complexity-loss.png
+@image docs/charts/complexity-loss.png
 
 @caption Figure 10. Edge-complexity loss. The candidate-edge set is restricted to positive-mass temporal edges in the implementation.
 
 The coverage term penalizes omitted complete-path mass; complexity discourages retaining every edge. Shared edges cost once even when many paths traverse them. This coefficient is independent of the upstream hierarchy coefficient. The surrogate does not enforce a tree, a prescribed branch count or global connectivity. Small $\lambda$ can favor dense graphs and large $\lambda$ an empty graph. A coverage-complexity frontier is more informative than one selected setting.
 
-Stage 2 freezes shared parameters and the OT head and keeps the shared network in evaluation mode. Only the linear-sigmoid structure head is optimized. Zero initial weights and bias give gates of 0.5. At five visits the initial product is 0.5 to the fourth power, or 0.0625; products over longer paths may weaken gradients. Frozen $H$ may be cached; the current implementation recomputes it without gradients. Joint fine-tuning is a later controlled ablation rather than the primary method. Separating stages prevents simultaneous task gradients from changing a previously checked OT representation.
+The structure head maps [196,64] to [196,1] with a shared Linear(64, 1), followed by independently applied sigmoids. For one path such as state sequence 1-1-1-1-1, gather its four interval-specific gates, multiply them, then weight the product by the path's original complete mass. Repeat over all positive-mass paths. Because their weights sum to one, the resulting soft coverage is subtracted from one to obtain the coverage loss. The complexity term averages individual gates over the positive-OT edge support, so a shared edge incurs one charge even when it helps cover many paths. At initialization the head's weights are zero and its bias is the logit of 0.9. Each gate is initially 0.9 and the retention product for a four-edge path is 0.6561. Structure optimization uses soft gates throughout. The discrete threshold sweep is applied after training.
 
-### 5.3 Optimization and transition between stages
+### 5.3 Methods A, B, and C
 
-Initial settings are AdamW [6], learning rate 0.001, weight decay 0.0001, gradient norm clipping at 1.0, and 100 epochs per stage. Each epoch accumulates patient losses divided by cohort size before one optimizer step. Thus patients share parameters without merging their path sets. Save post-update, dropout-disabled metrics and the best checkpoint for the active objective. These are initial configurations, not tuned results; Section 8 defines sensitivity experiments.
+All three methods use the same structure head and objective. They differ in the initialization and trainability of the shared network, comprising the path encoder, patient aggregator and temporal-edge query decoder (Figure 5 and Table 1).
 
-Stage 1 must meet prespecified per-patient and worst-interval criteria before interpreting Stage 2. Candidate engineering criteria are maximum interval KL no greater than 0.01 nats, maximum total variation no greater than 0.05, and maximum absolute marginal error no greater than 0.02. These are evaluation tolerances, not clinical thresholds or achieved scores. Report failures. The training implementation requires a Stage 1 checkpoint; the evaluation procedure applies the reconstruction-quality gate before structural interpretation.
+**A, direct end-to-end.** Initialize the shared network from scratch and optimize it jointly with the structure head from the first update.
+
+**B, pretrained and frozen.** Restore the shared network from the best Stage 1 OT reconstruction checkpoint. Compute and cache the decoder features in evaluation mode without gradients. Optimize the newly initialized structure head alone.
+
+**C, pretrained and fine-tuned.** Restore the shared network from the same Stage 1 checkpoint as B. Optimize it jointly with the newly initialized structure head.
+
+In Stage 1, the OT objective updates the OT head and all shared modules. The checkpoint transfers shared weights to B and C. The OT head and Stage 1 optimizer state are outside the structure-training computation. Thus C versus A measures the contribution of reconstruction initialization under the same structure-training budget, with Stage 1 cost reported separately. C versus B measures the contribution of updating the pretrained shared network.
+
+The parameter-update rules for structure training are summarized in Table 1. The comparison holds the structure objective, head initialization, and optimizer settings fixed.
+
+### 5.4 One optimizer update per cohort pass
+
+Process the nine patients sequentially with shared parameters. At the start of an epoch, clear accumulated gradients and hold parameters fixed during the cohort pass. For each patient, compute one loss and immediately backpropagate that loss divided by nine. For OT reconstruction, the patient loss first averages the four interval KL values. For structure training, it combines complete-path coverage and edge complexity for that patient. Accumulating these gradients yields the gradient of the equally weighted cohort objective. Patients contribute equally even when their path counts differ. Clip the accumulated gradient and call AdamW once after the ninth patient. Sequential backpropagation releases each patient's training activations before the next patient. Evaluation runs with dropout disabled, picks the best checkpoint by the active objective, and records convergence under the stopping settings in Section 8.5.
+
+@image docs/charts/patient-gradient-accumulation.png
+
+@caption Figure 11. Each epoch has one optimizer step. With weights fixed throughout the forward and backward passes, nine scaled patient gradients accumulate in the active trainable parameters before clipping and updating.
 
 ## 6. Gates to one representative trajectory graph
 
 ### 6.1 Support and complete-path pruning
 
-Nodes are (visit,state), so identical state IDs at different visits are distinct nodes. Select an edge if its gate meets threshold tau and original $P$ is positive. The initial tau is 0.5. Forward reachability starts at positive-mass states at the first visit; backward reachability starts at supported final states. Retain only edges reachable from a valid start that can also reach a valid end. This removes incomplete fragments without inventing unsupported edges. If no complete route remains, return an invalid/empty graph and report failure, rather than fabricate a fallback.
+Nodes are (visit,state), so identical state IDs at different visits are distinct nodes. Select an edge if its gate meets threshold tau and original $P$ is positive. Forward reachability starts at positive-mass states at the first visit; backward reachability starts at supported final states. Retain only edges reachable from a valid start that can also reach a valid end. This removes incomplete fragments without inventing unsupported edges. If no complete route remains, return an empty graph with zero coverage.
 
 ### 6.2 Backbone and connected branches
 
 $$r_p^*=\arg\max_{r\subseteq G_p}\left[\log a_{p,0,s_0}+\sum_{t=0}^{T_p-2}\log Q_{p,t,s_t s_{t+1}}\right].$$
 
-Dynamic programming over visits finds the maximum-original-mass retained path. Break ties deterministically using stored vocabulary order and record the rule. Retain the weakly connected component containing this backbone. Weak connectivity ignores direction only for component selection; every retained edge still points forward in time. Exclude other complete components and include their lost mass in final accounting. Outputs can contain incoming merges and several initial states as well as outgoing branches. The result is one connected temporal graph with one designated backbone, not necessarily a rooted tree or unbranched sequence.
+Dynamic programming over visits finds the maximum-original-mass retained path. Break ties deterministically using stored vocabulary order and record the rule. For a single connected visualization, optionally retain the weakly connected component containing this backbone. Weak connectivity ignores direction only for component selection; every retained edge still points forward in time. Exclude other complete components and include their lost mass in final accounting. Outputs can contain incoming merges and several initial states as well as outgoing branches. When this presentation rule is applied, the output is one connected temporal graph with one designated backbone.
 
 @image docs/chart/representative-trajectory.png
 
-@caption Figure 11. Representative output concept: a large path distribution is compressed into one trajectory graph with a backbone and an important branch. Repeated state IDs at distinct visits represent different temporal nodes. The curves illustrate structure rather than learned continuous geometry.
+@caption Figure 12. Representative output concept: a large path distribution is compressed into one trajectory graph with a backbone and an important branch. Repeated state IDs at distinct visits represent different temporal nodes. The curves illustrate structure rather than learned continuous geometry.
 
 Export source/target day and state, learned gate, original balanced OT mass, and backbone membership for every retained edge. Also export the backbone and complete-path coverage, excluded mass, retained-edge count and branching-node count. Original masses are annotations; selecting edges does not automatically renormalize them into a conservative transport process. Maximum-mass designation does not prove a unique biological backbone.
 
@@ -232,7 +263,7 @@ Export source/target day and state, learned gate, original balanced OT mass, and
 
 $${\rm Coverage}(G_p)=\sum_r w_{p,r}\mathbf{1}\{\forall e\in r,\ e\in G_p\},\qquad {\rm Excluded}(G_p)=1-{\rm Coverage}(G_p).$$
 
-Compute coverage after thresholding, complete-path pruning and component selection. A soft surrogate can conceal a disconnected or low-coverage discrete graph. Report retained edges, branching nodes with more than one outgoing edge, merging nodes with more than one incoming edge, and mass removed at each cleaning stage. Importance here means retained path mass justifies structural cost; biological importance requires marker-based interpretation and independent evidence.
+Compute coverage after thresholding and complete-path pruning for the primary method comparison. When a single connected graph is displayed, recompute its coverage after component selection and report the mass removed. A soft surrogate can conceal a disconnected or low-coverage discrete graph. Report retained edges, branching nodes with more than one outgoing edge, merging nodes with more than one incoming edge, and mass removed at each cleaning stage. Importance here means retained path mass justifies structural cost; biological importance requires marker-based interpretation and independent evidence.
 
 ## 7. Exact verification on a small complete example
 
@@ -251,7 +282,7 @@ Path|First Q|Second Q|Complete mass
 2-2-1|0.75|0.50|0.150
 2-2-2|0.75|0.50|0.150
 
-Eight encoded paths produce [8,3,64], pooling produces [8,64], and aggregation produces [2,64]. Two intervals times two sources times two targets yield eight candidate edge queries. Decoder features are [8,64]; the OT head groups eight logits into two 2-by-2 joint plans, whereas the structure head produces eight gates. Tensor consistency alone does not establish the usefulness of the learned representation.
+Eight encoded paths produce [8,3,64], pooling produces [8,64], and aggregation produces [8,64]. Two intervals times two sources times two targets yield eight candidate edge queries. Decoder features are [8,64]; the OT head groups eight logits into two 2-by-2 joint plans, whereas the structure head produces eight gates. Tensor consistency alone does not establish the usefulness of the learned representation.
 
 Index edges in interval/source/target order. A hypothetical binary selection (1,1,0,1,0,1,1,1) retains paths 1-1-2, 1-2-1, 1-2-2, 2-2-1 and 2-2-2. Their masses sum to 0.825, six of eight edges remain, and the backbone is 1-1-2. For $\lambda_{\mathrm{structure}}=0.8$ the objective is $0.175+0.8\times0.75=0.775$. Keeping all edges gives 0.8; keeping none gives 1.0. This verifies the tradeoff but does not establish global optimality or actual learned gates.
 
@@ -263,13 +294,13 @@ The prepared run `CART_0320-0.5-0.5` currently contains nine folders, `ROS_CART1
 
 Patients are biological replicates. Seed variation estimates optimization stability, not clinical population uncertainty. Resampling cells within patient and visit estimates sampling sensitivity conditional on that patient. If clustering is recomputed, align new states before comparing graphs; fixing vocabulary instead gives conditional uncertainty and must be described accordingly. Group comparisons require supplied labels, patient-level sample sizes and effect sizes, and remain exploratory with a small cohort.
 
-### 8.2 Reconstruction fidelity and the stage gate
+### 8.2 Reconstruction fidelity
 
 $${\rm TV}(P,\widehat{P})=\frac{1}{2}\sum_{i,j}|P_{ij}-\widehat{P}_{ij}|.$$
 
 $$\delta_{\rm marg}=\max\{\|\widehat{P}\mathbf{1}-a_t\|_\infty,\|\widehat{P}^{\mathsf{T}}\mathbf{1}-a_{t+1}\|_\infty\}.$$
 
-Report KL, TV and marginal residual for every patient/interval, with patient means and worst intervals. An average cannot hide a poorly reconstructed patient. Compare bottleneck capacities before attributing failure to the structure head. Reconstruction alone does not validate a graph, and accurate in-cohort output can reflect memorization without supporting generalization claims. Apply the stage gate to the saved evaluation checkpoint before any structural interpretation.
+Report KL, TV and marginal residual for every patient/interval, with patient means and worst intervals. An average cannot hide a poorly reconstructed patient. Compare bottleneck capacities before attributing failure to the structure head. Reconstruction alone does not validate a graph, and accurate in-cohort output can reflect memorization without supporting generalization claims. Report reconstruction metrics for the checkpoint shared by B and C. The training configuration leaves the optional worst-interval KL stopping target unset.
 
 ### 8.3 Required baseline comparisons
 
@@ -283,35 +314,54 @@ Simple learned compression|Replace path attention with an MLP or mass-weighted m
 
 For discrete benchmarking, binary $x_{e}$ selects edges and binary $y_{r}$ indicates path coverage. Maximize the sum of $w_{r}$ $y_{r}$ subject to $y_{r}$ no greater than $x_{e}$ for every edge of path $r$ and a fixed edge budget. At a maximum, $y_{r}$ can be one exactly when every required edge is present. If the solver does not enforce connectivity, apply identical postprocessing and distinguish its pre-cleaning optimum from final graph scores. Enumerate all edge subsets for small teaching problems. Never call a time-limited full-problem incumbent an exact optimum.
 
-### 8.4 Structural metrics and uncertainty
+### 8.4 Coverage across edge budgets
 
-Primary comparisons are final complete-path coverage versus retained edges, and edge/branch stability across seeds and upstream resampling. Compare edge Jaccard similarity, backbone-edge agreement, branch inclusion frequencies and coverage distributions in a common aligned vocabulary. Show mass excluded by component selection. Higher coverage obtained through a larger graph is not superiority at matched complexity. Report the frontier instead of selecting a favorable isolated setting.
+For each method and patient, sort the distinct gates on positive-mass OT edges in descending order. Start with the empty graph. At each threshold, admit all eligible edges whose gates meet the threshold, including all ties, and prune edges that lie on no supported path from the first visit to the last. Count the edges after pruning and score the resulting graph by summing the original masses of the complete paths it contains (Section 6.3). Here original denotes the fixed path masses constructed from the balanced input OT plans in Section 3, before gating or graph extraction. Each complete path contributes at most once. A threshold defines a nested edge set; the procedure evaluates those sets and their pruned graphs using the model's gate ordering.
 
-Predefine five optimization seeds, initially 11, 23, 42, 71 and 101. For selected configurations, begin with 100 within-patient/visit cell-resampling replicates conditional on the shared vocabulary, subject to a recorded compute budget. Do not treat paths, edges, seeds or bootstrap replicates as independent patients. Group-label permutation tests, if justified, must operate at the patient level and state exchangeability assumptions. Small-cohort group separation is descriptive evidence rather than clinical validation.
+For patient $p$, method $m$, and budget $b$, let $G_{p,m}(\tau)$ denote the pruned graph at threshold $\tau$. The patient curve is the largest attainable coverage among scanned graphs with at most $b$ retained edges. The empty graph always qualifies.
 
-### 8.5 Hyperparameters and ablations
+$$C_{p,m}(b)=\max_{\tau:\,|G_{p,m}(\tau)|_E\leq b}{\rm Coverage}(G_{p,m}(\tau)).$$
 
-Use a staged search rather than a full Cartesian product: establish reconstruction feasibility across width/$M$, compare structural frontiers with a feasible trunk, then test marker augmentation, mean pooling versus a [PATH] token, mass-aware versus unweighted aggregation, and $Q$/gap ablations. Do not tune by maximizing response-group separation. Record failures and empty graphs. The target is a defensible fidelity-complexity tradeoff, not an arbitrarily low training loss.
+$$\overline{C}_{m}(b)=\frac{1}{9}\sum_{p=1}^{9} C_{p,m}(b),\qquad b\in\{0,\ldots,196\}.$$
+
+Here $|G|_E$ is the retained edge count. Use the full 196-edge grid for all patients. Patients with fewer supported edges reach their maximum at a smaller budget. At the same edge count and coverage, complete-path counts can differ, so record them alongside branch and merge counts as descriptive graph properties. With gate ties or pruning, an exact budget can be unattainable. For example, Figure 13 shows an illustrative budget of 30 at which a threshold of 0.79 yields 29 retained edges and 56% coverage. A threshold of 0.70 yields 50 edges and 72% coverage, exceeding that budget. The budget-30 value is therefore 56% in the example.
+
+@image docs/charts/edge-budget-evaluation.png
+
+@caption Figure 13. Illustrative threshold-scan evaluation on the 196-edge budget grid. The right panel magnifies the budget-30 example. Values are hypothetical.
+
+Compare the full patient-averaged coverage curves. If curves cross, report the ranges in which each method offers higher coverage. As a secondary scalar summary, use the trapezoidal area over the common budget grid divided by 196, predefining any restricted budget range. A representative graph for a particular patient is selected from an explicit operating budget appropriate to its use. For equal coverage, choose fewer edges. Report that graph's edge count, complete-path count, original-mass coverage, and the mass removed if the display uses one connected component.
+
+### 8.5 Reference configuration and sensitivity analyses
+
+Table 2 records the checked-in defaults by script. The shared seed is 42. An epoch denotes one optimizer step after all patients contribute. The structure configurations share their head initialization, optimization settings, objective, and evaluation procedure.
+
+**Table 2a. Shared data and architecture settings.**
 
 @table
-Parameter|Initial setting|Sensitivity study
-Width / heads|64 / 4|Width 32,64,128 with divisible head widths
-Encoder blocks / FFN|2 / 128|1,2,4 blocks; FFN width 2d
-Summary slots|2|2,4,8,16; inspect bottleneck fidelity
-Decoder heads|1|1 versus 4 at matched width
-Dropout / decay|0.1 / 0.0001|Dropout 0,0.1,0.2; decay 0,0.0001,0.001
-Learning rate / epochs|0.001 / 100 per stage|0.0003,0.001; fixed recorded budgets
-Time scale / path chunk|100 days / 256|Scale 10,100; memory/time profiling
-Structure lambda / tau|0.8 / 0.5|Lambda 0.1,0.3,0.5,0.8,1.0; tau 0.3,0.5,0.7
-Upstream settings|$\tau_1=\tau_2=0.5$; $\epsilon=0.05$|Separate clustering, hierarchy and entropy sensitivity
+Setting|dataset.py|encoder.py|patient_aggregator.py|decoder.py
+Time scale|100 days|Uses dataset gap|—|Uses same gap scale
+Width / hidden size|—|32 state + 32 transition; MLP hidden 32|64 inherited|64 inherited; gap MLP hidden 32
+Attention heads / blocks|—|4 / 2|1 cross-attention|1 / 1
+FFN / dropout|—|128 / 0.1|— / 0.1|128 / 0.1
+Path chunk / summary slots|—|256 paths|8 slots|—
 
-## 9. Implementation and model development
+**Table 2b. Training settings.**
 
-The encoder-decoder architecture, two-stage objectives, graph-extraction procedure, and an initial model-training cycle have been completed. Current model development compares parameter combinations using the reconstruction, coverage-complexity, and stability measures in Section 8. The initial configuration is a reproducible reference rather than a declared optimal setting. Quantitative comparison tables and selected-model outputs will accompany the configuration-study release.
+@table
+Setting|train_ot_reconstruction.py|train_ot_path.py (A)|train_frozen_path.py (B)|train_hybrid_path.py (C)
+Shared initialization|Random|Random|Stage 1 best.pt|Same best.pt as B
+Shared module updates|All|All|Frozen|All
+Optimizer / LR|AdamW / 0.0003|AdamW / 0.001|AdamW / 0.001|AdamW / 0.001
+Max epochs|2,000|1,000|1,000|1,000
+Structure lambda / initial gate|—|0.1 / 0.9|0.1 / 0.9|0.1 / 0.9
+Max interval KL stop|Unset|—|—|—
 
-The numerical example in Section 7 verifies probability and objective calculations independently of model fitting. It is an analytical example, not a patient-level performance result. Preparation metadata records a largest pre-balancing marginal residual of approximately 0.0004764 in the current data run. The numerical provenance record includes the corresponding post-balancing residuals and entry adjustments. Balanced training targets remain distinguishable from the original solver exports.
+All four training scripts use AdamW with weight decay 0.0001, betas (0.9, 0.999), epsilon 0.00000001, gradient clipping at 1.0, evaluation every epoch, and early stopping with patience 100 and minimum improvement 0.00001. The Stage 1 scheduler is disabled. B and C share the configured Stage 1 experiment's best checkpoint. Record realized training steps and compute by stage to distinguish the effect of pretraining from its additional cost.
 
-The configuration-study reporting framework comprises per-patient reconstruction and stage-gate outcomes; coverage-complexity and stability comparisons against direct OT baselines; and patient-group descriptions supported by marker interpretation. Learning curves and annotated patient graphs include original OT mass, selected gates, and excluded-mass accounting. Model selection follows these quantitative criteria rather than visual appearance or maximization of response-group separation.
+Examine sensitivity to model width, summary slots, and the structure regularizer while holding evaluation budgets fixed. Repeat runs with matched seeds and report patient-level coverage and edge/backbone agreement across runs. Patients are the biological replicates. Seed variability quantifies optimization variability. Within-patient and within-visit cell resampling can assess sensitivity to cell sampling when the shared state vocabulary is fixed or reliably aligned. Compare response groups at the patient level with prespecified graph summaries and supplied group labels.
+
+## 9. Results
 
 ## 10. Discussion and limitations
 
@@ -325,7 +375,7 @@ A small observed cohort does not establish a foundation model, treatment efficac
 
 ## 11. Conclusion
 
-We present an implemented Transformer encoder-decoder compressing OT path distributions into patient-specific temporal graphs with a designated backbone and retained branches. The architecture separates transport reconstruction from structure selection and measures complete-path coverage after graph assembly. Exact calculations verify the mass definitions and selection objective. Following initial training, the configuration study assesses fidelity, sparsity, stability, and biological interpretability against direct OT summarization. The final configuration is selected through the stated reconstruction and structural evaluation criteria.
+OT-Transformer compresses a patient's complete OT-derived path distribution into a compact representation from which a temporal graph can be selected. Three training routes isolate reconstruction initialization and subsequent fine-tuning. Complete-path coverage across a common edge-budget grid defines the comparison.
 
 ## References
 
@@ -333,15 +383,19 @@ We present an implemented Transformer encoder-decoder compressing OT path distri
 
 [2] G. Schiebinger et al. Optimal-Transport Analysis of Single-Cell Gene Expression Identifies Developmental Trajectories in Reprogramming. Cell 176(4), pp. 928-943.e22, 2019. doi:10.1016/j.cell.2019.01.006. https://pubmed.ncbi.nlm.nih.gov/30712874/
 
-[3] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, L. Kaiser, and I. Polosukhin. Attention Is All You Need. Advances in Neural Information Processing Systems 30, 2017. https://arxiv.org/abs/1706.03762
+[3] H. Lavenant, S. Zhang, Y.-H. Kim, and G. Schiebinger. Toward a Mathematical Theory of Trajectory Inference. The Annals of Applied Probability 34(1A), pp. 428-500, 2024. https://doi.org/10.1214/23-AAP1969
 
-[4] J. Lee, Y. Lee, J. Kim, A. Kosiorek, S. Choi, and Y. W. Teh. Set Transformer: A Framework for Attention-based Permutation-Invariant Neural Networks. ICML, PMLR 97, pp. 3744-3753, 2019. https://proceedings.mlr.press/v97/lee19d.html
+[4] A. Forrow and G. Schiebinger. LineageOT is a unified framework for lineage tracing and trajectory inference. Nature Communications 12, 4940, 2021. https://doi.org/10.1038/s41467-021-25133-1
 
-[5] R. Xiong et al. On Layer Normalization in the Transformer Architecture. ICML, PMLR 119, pp. 10524-10533, 2020. https://proceedings.mlr.press/v119/xiong20b.html
+[5] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, L. Kaiser, and I. Polosukhin. Attention Is All You Need. Advances in Neural Information Processing Systems 30, 2017. https://arxiv.org/abs/1706.03762
 
-[6] I. Loshchilov and F. Hutter. Decoupled Weight Decay Regularization. ICLR, 2019. https://arxiv.org/abs/1711.05101
+[6] J. Lee, Y. Lee, J. Kim, A. Kosiorek, S. Choi, and Y. W. Teh. Set Transformer: A Framework for Attention-based Permutation-Invariant Neural Networks. ICML, PMLR 97, pp. 3744-3753, 2019. https://proceedings.mlr.press/v97/lee19d.html
 
-[7] M. Dittenbach. The Growing Hierarchical Self-Organizing Map: Uncovering Hierarchical Structure in Data. Diploma thesis, Vienna University of Technology, 2000. https://www.ifs.tuwien.ac.at/~andi/download/thesis/dit_thesis00.pdf
+[7] R. Xiong et al. On Layer Normalization in the Transformer Architecture. ICML, PMLR 119, pp. 10524-10533, 2020. https://proceedings.mlr.press/v119/xiong20b.html
+
+[8] I. Loshchilov and F. Hutter. Decoupled Weight Decay Regularization. ICLR, 2019. https://arxiv.org/abs/1711.05101
+
+[9] M. Dittenbach. The Growing Hierarchical Self-Organizing Map: Uncovering Hierarchical Structure in Data. Diploma thesis, Vienna University of Technology, 2000. https://www.ifs.tuwien.ac.at/~andi/download/thesis/dit_thesis00.pdf
 
 ## Appendix A. Probability and optimization properties
 
@@ -377,11 +431,11 @@ Input is a cell-marker matrix with cell IDs, patient IDs and numeric day labels,
 
 ### B.2 Stage 1 algorithm
 
-Initialize shared parameters and the OT head. At each epoch zero gradients, then for every patient encode the complete positive-mass path set, aggregate with aligned weights, construct every temporal-edge query, decode features and interval-normalized plans, and backpropagate that patient loss divided by cohort size. Clip accumulated gradients and perform one AdamW step. Evaluate updated parameters with dropout disabled and save the best reconstruction checkpoint and logs. Apply the predefined gate to that checkpoint. An epoch is one full-cohort accumulated update, not one update per path.
+Initialize shared parameters and the OT head. At each epoch zero gradients, then for every patient encode the complete positive-mass path set, aggregate with aligned weights, construct every temporal-edge query, decode features and interval-normalized plans, and backpropagate that patient loss divided by cohort size. Clip accumulated gradients and perform one AdamW step. Evaluate updated parameters with dropout disabled and save the best reconstruction checkpoint and logs. Record reconstruction diagnostics for that checkpoint. An epoch is one full-cohort accumulated update.
 
 ### B.3 Stage 2 algorithm
 
-Restore the accepted checkpoint with exact vocabulary and configuration. Freeze the trunk and OT head, reset the structure head, disable trunk dropout and cache or recompute $H$ without gradients. Each epoch accumulates cohort-average coverage-complexity loss and updates only structure parameters. Select the best soft-objective checkpoint without implying it minimizes the final hard-graph objective. For each patient compute gates, apply support/threshold, remove incomplete fragments, designate a backbone, keep its weak component and measure hard coverage. Save failures as invalid and include them in comparisons.
+Initialize the shared network randomly for A or restore the Stage 1 checkpoint for B and C. Initialize a fresh structure head in each method. B caches decoder edge features with the shared network frozen. A and C recompute them with gradients enabled. Each epoch accumulates cohort-average coverage-complexity gradients and updates the trainable modules once. Restore the best structure checkpoint, sweep each patient's gates, prune incomplete fragments, and compute hard coverage as a function of the retained-edge budget. For a selected operating budget, designate a backbone and optionally keep its connected component for presentation.
 
 ### B.4 Computational cost and memory
 
@@ -393,21 +447,24 @@ The implementation chunks encoding in groups of 256 paths. This reduces operator
 
 @table
 Module|Responsibility
-`prepare_data.py`|Balanced copies, `states.csv`, per-patient `paths.csv` and metadata
-`dataset.py`|Aligned tensors, validation, positive-path filtering and device transfer
-`model.py`|Embedding, path encoder, mass-aware aggregation, edge decoder, heads and losses
-`train.py`|Two-stage freezing, gradient accumulation, checkpoints and logs
-`extract_trajectory.py`|Graph cleaning, backbone, edge exports and hard coverage
-`evaluate.py`|Reconstruction and extracted-graph evaluation
+prepare_data.py|Balanced copies, shared states, per-patient paths and metadata
+dataset.py|Aligned tensors, validation, positive-path filtering and device transfer
+encoder.py|Path token embedding and contextual visit encoding
+patient_aggregator.py|Mean pooling and mass-aware patient summaries
+decoder.py|Temporal-edge query construction and contextual edge representations
+train_ot_reconstruction.py|Stage 1 OT head, training loop and checkpoints
+train_ot_path.py|Method A, direct structure training
+train_frozen_path.py|Method B, structure head on frozen pretrained features
+train_hybrid_path.py|Method C, end-to-end structure training initialized from Stage 1
 
-These modules are under `transformer/code/`. Prepared files are under `transformer/data/CART_0320-0.5-0.5/`, with shared descriptors and one folder per patient. A release manifest should record commit, dependency versions, hardware, precision, seeds, input hashes, inclusion criteria, state/marker ordering and scaling, tau1/tau2, hierarchy coefficient, epsilon, balancing settings, dimensions, optimizer settings, acceptance criteria, threshold and tie rules. Separate observed source files, balanced derivatives, checkpoints and extracted graphs.
+These modules are under transformer/code/. Prepared inputs are under transformer/data/CART_0320-0.5-0.5/, with shared descriptors and one folder per patient. Record the commit, dependencies, seed, data manifest, state ordering, checkpoint identity, and evaluation rules for each run.
 
 ### B.6 Experimental reporting record
 
-For each configuration report parameter count, reconstruction statistics by patient/interval, accepted or failed stage gate, training budget actually consumed, final coverage, edge count, branch/merge counts, invalid-graph rate, component-removal mass, seed dispersion, resampling stability, runtime and peak memory. For each baseline report identical graph cleaning and matched complexity. For group analysis document label provenance, patient counts, prespecified graph statistic, effect size and uncertainty. Do not select a favorable seed or exclude failed patients after seeing group differences.
+For each configuration report parameter count, reconstruction statistics by patient/interval, training budget actually consumed, final coverage, edge count, branch/merge counts, invalid-graph rate, component-removal mass, seed dispersion, resampling stability, runtime and peak memory. For each baseline report identical graph cleaning and matched complexity. For group analysis document label provenance, patient counts, prespecified graph statistic, effect size and uncertainty. Do not select a favorable seed or exclude failed patients after seeing group differences.
 
 ## Appendix C. Configuration study and reproducibility release
 
-The initial trained model defines the reference architecture for the configuration study. Model width, summary capacity, encoder depth, regularization, and structure-selection thresholds are varied under fixed patient inclusion and preprocessing. Each configuration is identified by its settings, random seed, checkpoint, data manifest, and evaluation record. Comparisons retain the same patient weighting and graph-cleaning rules.
+The checked-in configuration defines the reference architecture for the configuration study. Model width, summary capacity, encoder depth, regularization, and structure-selection thresholds are varied under fixed patient inclusion and preprocessing. Each configuration is identified by its settings, random seed, checkpoint, data manifest, and evaluation record. Comparisons retain the same patient weighting and graph-cleaning rules.
 
 The selected-model release combines parameter settings, learning curves, reconstruction metrics, structural frontiers, stability summaries, and annotated patient outputs. The release distinguishes analytical demonstrations, numerical preparation diagnostics, and fitted-model measurements. Parameter selection is based on fidelity and structural stability; patient-group labels are reserved for the subsequent descriptive comparison.

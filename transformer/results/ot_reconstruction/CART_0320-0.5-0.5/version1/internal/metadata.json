@@ -1,0 +1,391 @@
+{
+  "stage": "ot_reconstruction",
+  "status": "completed",
+  "experiment": "version1",
+  "dataset": "CART_0320-0.5-0.5",
+  "patient_ids": [
+    "ROS_CART1903",
+    "ROS_CART1904",
+    "ROS_CART1905",
+    "ROS_CART1906",
+    "ROS_CART1907",
+    "ROS_CART1908",
+    "ROS_CART1909",
+    "ROS_CART1910",
+    "ROS_CART1911"
+  ],
+  "state_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "config": {
+    "data_dir": "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5",
+    "seed": 42,
+    "Dataset": {
+      "time_scale": 100
+    },
+    "Encoder": {
+      "state_dim": 32,
+      "transition_dim": 32,
+      "transition_hidden_dim": 32,
+      "n_heads": 4,
+      "encoder_layers": 2,
+      "ffn_dim": 128,
+      "dropout": 0.1,
+      "path_chunk_size": 256
+    },
+    "PatientAggregator": {
+      "summary_slots": 8,
+      "n_heads": 1,
+      "dropout": 0.1
+    },
+    "Decoder": {
+      "n_heads": 1,
+      "decoder_layers": 1,
+      "ffn_dim": 128,
+      "dropout": 0.1,
+      "gap_hidden_dim": 32
+    },
+    "train_ot_reconstruction": {
+      "optimizer": "adamw",
+      "learning_rate": 0.0003,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "max_epochs": 2000,
+      "gradient_clip": 1.0,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "target_max_interval_kl": null,
+      "scheduler": "none",
+      "model_root": "transformer/model/ot_reconstruction",
+      "results_root": "transformer/results/ot_reconstruction"
+    },
+    "train_frozen_path": {
+      "stage1_checkpoint": "transformer/model/ot_reconstruction/CART_0320-0.5-0.5/version1/best.pt",
+      "lambda_complexity": 0.1,
+      "initial_gate": 0.9,
+      "optimizer": "adamw",
+      "learning_rate": 0.001,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "gradient_clip": 1.0,
+      "max_epochs": 1000,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "model_root": "transformer/model/frozen_path",
+      "results_root": "transformer/results/frozen_path"
+    },
+    "train_ot_path": {
+      "lambda_complexity": 0.1,
+      "initial_gate": 0.9,
+      "optimizer": "adamw",
+      "learning_rate": 0.001,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "gradient_clip": 1.0,
+      "max_epochs": 1000,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "model_root": "transformer/model/ot_path",
+      "results_root": "transformer/results/ot_path"
+    },
+    "train_hybrid_path": {
+      "stage1_checkpoint": "transformer/model/ot_reconstruction/CART_0320-0.5-0.5/version1/best.pt",
+      "lambda_complexity": 0.1,
+      "initial_gate": 0.9,
+      "optimizer": "adamw",
+      "learning_rate": 0.001,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "gradient_clip": 1.0,
+      "max_epochs": 1000,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "model_root": "transformer/model/hybrid_path",
+      "results_root": "transformer/results/hybrid_path"
+    }
+  },
+  "resolved_training_settings": {
+    "optimizer": "adamw",
+    "learning_rate": 0.0003,
+    "weight_decay": 0.0001,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "max_epochs": 2000,
+    "gradient_clip": 1.0,
+    "eval_every": 1,
+    "early_stopping_patience": 100,
+    "early_stopping_min_delta": 1e-05,
+    "target_max_interval_kl": null,
+    "scheduler": "none",
+    "model_root": "transformer/model/ot_reconstruction",
+    "results_root": "transformer/results/ot_reconstruction"
+  },
+  "device": "cuda",
+  "torch_version": "2.15.0+cu132",
+  "target_source": "dataset.py: balanced OT recovered from Markov path mass; normalized only for float32 sum drift",
+  "objective": "KL(target || prediction), mean over intervals then equal mean over patients",
+  "edge_order": "interval, source_index, target_index",
+  "input_sha256": {
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/states.csv": "8904e6ef04d25686ffb0f1b5c3863ccb26428066c54ee27bc06c4c9108cf11b1",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1903/paths.csv": "ab5ae8155de46defe8f6e7f0eb1f35475b6b1aa699e9832a5672eb2c55597abe",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1904/paths.csv": "4382b6804586fcc09c30b2547e9d1bb748eab08bdb7276f094c26869836a68a1",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1905/paths.csv": "5c1d4c94ec126da6a0fb347b471ecde853a3226b1823f479a43fee23abbf8d6b",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1906/paths.csv": "eb5a418f0738cb5f3cfe50eca8250656dd9d149aafe9c97f4f5ecad9b6b49fda",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1907/paths.csv": "32dbfb25be9ade3031bcbc89788c7ac4ca8784bde316491e5f51629183bf4bfc",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1908/paths.csv": "ffd19966ee90d70c91876ff0df7218cb25eeb4d62c44c73a58ea25108f62cb07",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1909/paths.csv": "2ba0ce0fe39916e3b75488d50fcb573daf34ab4f7f7d432e77aa2a7c6fbe68b5",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1910/paths.csv": "9326883d23b5c9a26d13da9908cbdcef6f02d4eac0dc2914a2d4ccf419c37b97",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1911/paths.csv": "3cc1c98bd4e38880648c9922ca4ea48c503cb2bb70e858133ea094e3c8e6b5a3",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/metadata.json": "92ae8edbd113435765b800c976be5392412d753844dad5736c62886307f55f24"
+  },
+  "source_sha256": {
+    "train_ot_reconstruction.py": "3ced329fe641f7f548358902aee1a407008191164e19e986d64558443efc69f3",
+    "dataset.py": "7ad8ee4edfc9788f95b16ca1033680caf87c68aa94c5b6e27a2a6263ec7b8cd1",
+    "encoder.py": "0c4d1777752f402c81874a8308ed0f038e562dc6d858d481ba6d872f2417e06a",
+    "patient_aggregator.py": "be56a596c52822131ef9162bf86bd2bb32e166b7767171a58ee014f3b7d01568",
+    "decoder.py": "75ee4a67e87319da8fdc05c7917aab086d5a91c9df48fe30d3ab65f6d9dd3523"
+  },
+  "model_directory": "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/model/ot_reconstruction/CART_0320-0.5-0.5/version1",
+  "results_directory": "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/results/ot_reconstruction/CART_0320-0.5-0.5/version1",
+  "optimizer_parameters": {
+    "lr": 0.0003,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "weight_decay": 0.0001,
+    "amsgrad": false,
+    "maximize": false,
+    "foreach": null,
+    "capturable": false,
+    "differentiable": false,
+    "fused": null,
+    "decoupled_weight_decay": true
+  },
+  "started_utc": "2026-12-11T21:12:46.760336+00:00",
+  "stop_reason": "max_epochs",
+  "last_epoch": 2000,
+  "best_epoch": 1978,
+  "best_metrics": {
+    "mean_kl": 0.03267817262357031,
+    "max_patient_kl": 0.043228841726060535,
+    "max_interval_kl": 0.06312720261056125,
+    "patients": {
+      "ROS_CART1903": {
+        "mean_kl": 0.030414759787937545,
+        "max_interval_kl": 0.04291515575456939,
+        "mean_tv": 0.0528909462657677,
+        "max_source_marginal_error": 0.036045485850868086,
+        "max_target_marginal_error": 0.030691882556364958,
+        "interval_kl": [
+          0.016048770951621116,
+          0.029344932269516923,
+          0.03335018017604275,
+          0.04291515575456939
+        ],
+        "interval_tv": [
+          0.03486666248604463,
+          0.05701603289059188,
+          0.069012568274835,
+          0.0506685214115993
+        ]
+      },
+      "ROS_CART1904": {
+        "mean_kl": 0.039085256406997476,
+        "max_interval_kl": 0.052454054548101106,
+        "mean_tv": 0.07179082692141237,
+        "max_source_marginal_error": 0.04364856762773167,
+        "max_target_marginal_error": 0.035335539691668694,
+        "interval_kl": [
+          0.052454054548101106,
+          0.04448265824869239,
+          0.03038243913146235,
+          0.029021873699734056
+        ],
+        "interval_tv": [
+          0.06704857623601428,
+          0.06838788540655619,
+          0.08522059738051427,
+          0.06650624866256473
+        ]
+      },
+      "ROS_CART1905": {
+        "mean_kl": 0.03138137710870869,
+        "max_interval_kl": 0.05233387626756038,
+        "mean_tv": 0.06177085980612511,
+        "max_source_marginal_error": 0.03165905891245086,
+        "max_target_marginal_error": 0.041549555150238504,
+        "interval_kl": [
+          0.05233387626756038,
+          0.022513837954174373,
+          0.029051377122868604,
+          0.0216264170902314
+        ],
+        "interval_tv": [
+          0.07345267356731991,
+          0.04538773191698855,
+          0.07255139777025162,
+          0.05569163596994036
+        ]
+      },
+      "ROS_CART1906": {
+        "mean_kl": 0.028440685770562885,
+        "max_interval_kl": 0.04047307063920944,
+        "mean_tv": 0.0535725221314627,
+        "max_source_marginal_error": 0.01900671451009786,
+        "max_target_marginal_error": 0.05504627882879354,
+        "interval_kl": [
+          0.02368192154734467,
+          0.018127828469363103,
+          0.031479922426334316,
+          0.04047307063920944
+        ],
+        "interval_tv": [
+          0.04429570443567747,
+          0.05238259022189124,
+          0.06922396601038744,
+          0.04838782785789464
+        ]
+      },
+      "ROS_CART1907": {
+        "mean_kl": 0.017893669626586513,
+        "max_interval_kl": 0.028615184081767858,
+        "mean_tv": 0.05033001150091109,
+        "max_source_marginal_error": 0.042452423086444785,
+        "max_target_marginal_error": 0.02051625891560075,
+        "interval_kl": [
+          0.028615184081767858,
+          0.014575607158646541,
+          0.01396458246564071,
+          0.014419304800290935
+        ],
+        "interval_tv": [
+          0.06908425057909776,
+          0.052306043170058915,
+          0.04083281052804628,
+          0.03909694172644143
+        ]
+      },
+      "ROS_CART1908": {
+        "mean_kl": 0.03540963095646771,
+        "max_interval_kl": 0.05348543809324052,
+        "mean_tv": 0.0646131482852063,
+        "max_source_marginal_error": 0.05876688258018281,
+        "max_target_marginal_error": 0.04139112149465907,
+        "interval_kl": [
+          0.03674640813109205,
+          0.05348543809324052,
+          0.03070264904832415,
+          0.02070402855321412
+        ],
+        "interval_tv": [
+          0.0744664446079671,
+          0.09621659210632325,
+          0.036894619721685507,
+          0.05087493670484934
+        ]
+      },
+      "ROS_CART1909": {
+        "mean_kl": 0.043228841726060535,
+        "max_interval_kl": 0.050038370449245806,
+        "mean_tv": 0.09067794707262575,
+        "max_source_marginal_error": 0.0312697035972013,
+        "max_target_marginal_error": 0.06315062681724165,
+        "interval_kl": [
+          0.03925225182471496,
+          0.050038370449245806,
+          0.04511463212397992,
+          0.03851011250630146
+        ],
+        "interval_tv": [
+          0.0817399495646014,
+          0.10513154298171339,
+          0.10143022710000313,
+          0.0744100686441851
+        ]
+      },
+      "ROS_CART1910": {
+        "mean_kl": 0.026713701465537292,
+        "max_interval_kl": 0.03907721858719462,
+        "mean_tv": 0.06103088600384933,
+        "max_source_marginal_error": 0.04346278788852542,
+        "max_target_marginal_error": 0.036535157403432716,
+        "interval_kl": [
+          0.03907721858719462,
+          0.027166708705786007,
+          0.009506463611415588,
+          0.031104414957752947
+        ],
+        "interval_tv": [
+          0.08371505493049869,
+          0.0508763277514333,
+          0.03686754654230688,
+          0.07266461479115846
+        ]
+      },
+      "ROS_CART1911": {
+        "mean_kl": 0.04153563076327419,
+        "max_interval_kl": 0.06312720261056125,
+        "mean_tv": 0.06823740492379177,
+        "max_source_marginal_error": 0.05042577865326936,
+        "max_target_marginal_error": 0.05407710541153121,
+        "interval_kl": [
+          0.06312720261056125,
+          0.034771990378493274,
+          0.02420757697633845,
+          0.0440357530877038
+        ],
+        "interval_tv": [
+          0.09061241756816743,
+          0.055688126913708585,
+          0.05954641836545869,
+          0.06710265684783236
+        ]
+      }
+    }
+  },
+  "best_checkpoint_sha256": "d03974bb8a0382ff0e1483727cfe3f12031bccf64013e591093b844c96b53707",
+  "elapsed_seconds": 4380.566739161033,
+  "completed_utc": "2026-12-11T22:25:47.333771+00:00",
+  "details_index": {
+    "0": "ROS_CART1903",
+    "1": "ROS_CART1904",
+    "2": "ROS_CART1905",
+    "3": "ROS_CART1906",
+    "4": "ROS_CART1907",
+    "5": "ROS_CART1908",
+    "6": "ROS_CART1909",
+    "7": "ROS_CART1910",
+    "8": "ROS_CART1911"
+  }
+}
