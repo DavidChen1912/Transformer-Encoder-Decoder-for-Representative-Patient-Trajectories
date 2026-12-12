@@ -1,99 +1,69 @@
-# Transformer Encoder Decoder for Representative Patient Trajectories
+# OT-Transformer Encoder–Decoder for Patient Trajectories
 
-**Problem.** OT produces many candidate paths. Across multiple visits, population mass is distributed over many complete sequences, so even highly ranked paths can carry only a small fraction of the total mass. Selecting a few paths can miss shared structure and important branches.
+Optimal transport (OT) gives each patient thousands of candidate cell-state paths. The Transformer compresses those weighted paths, scores individual transitions, and lets us extract a representative backbone with branches. The benchmark asks whether **OT reconstruction pretraining** improves the mass retained at the same graph size, and whether the pretrained network benefits from **fine-tuning**.
 
-**Solution.** An encoder-decoder Transformer compresses each patient's OT path distribution and reconstructs its transport matrices. A second head uses the learned representation to select **one representative trajectory graph with a backbone and important branches**.
+[**Read the full manuscript**](ot_transformer_manuscript.pdf) · [**Download PDF**](ot_transformer_manuscript.pdf?raw=true)
 
-One shared model processes all patients, while preserving each patient's individual input and output. Patient-group labels are used afterward for comparison.
+## Architecture at a glance
 
-# [Read full manuscript](ot_transformer_manuscript.pdf) · [Download PDF](https://github.com/DavidChen1912/OT-scGHSOM/raw/refs/heads/main/docs/ot_transformer_manuscript.pdf)
+![Shared Transformer encoder–decoder. Blue arrows show forward routes and dashed red arrows show the gradients for OT pretraining and for each structure-training method.](charts/tensor-flow.png)
 
-## OT-Transformer Encoder–Decoder Architecture
+The example below uses **seven shared cell states and five visits**. After zero-mass paths are filtered out, the path count `N` can differ by patient. Each patient still has 196 candidate temporal edges across four intervals.
 
-```mermaid
-flowchart TD
-    I["Input: patient paths and shared state IDs"] --> EM["Embedding + positional encoding"]
-    EM --> E1["Encoder block 1"]
-    E1 --> E2["Encoder block 2"]
-    E2 --> EO["Encoder output: contextual path tokens"]
-    EO --> P["Processing: mean pooling + mass-aware aggregation"]
-    P --> D["Decoder block 1"]
-    EQ["Temporal-edge queries"] --> D
-    D --> H1["Head 1: predict OT matrices"]
-    D --> H2["Head 2: representative backbone and branches"]
-    H1 -. "Stage 1: OT-loss backpropagation" .-> E1
+| Step | Output for one patient | What it represents |
+| --- | --- | --- |
+| Path encoder | `[N, 5, 64]` | One contextual token per visit along each path |
+| Mean pooling | `[N, 64]` | One vector per path, averaged over its visits |
+| Mass-aware aggregation | `[8, 64]` | Eight patient summaries produced by learned queries |
+| Edge-query decoder | `[196, 64]` | One patient-conditioned feature vector per interval, source state, and target state |
+| Task heads | `[196, 1]` each | OT logits or structure retention gates |
 
-    classDef encoder fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef processing fill:#fef3c7,stroke:#b45309,color:#451a03
-    classDef decoder fill:#dcfce7,stroke:#15803d,color:#052e16
-    class I,EM,E1,E2 encoder
-    class EO,P,EQ processing
-    class D,H1,H2 decoder
-```
+## From input paths to temporal edges
 
-Blue shows path encoding, amber shows patient-level processing and decoder queries, and green shows decoding and outputs. The dashed arrow summarizes Stage 1 parameter updates through the shared network. Stage 2 updates only the structure head.
+**Embedding.** Each visit token combines a 32-dimensional state embedding with a 32-dimensional encoding of the outgoing transition. The transition MLP receives the conditional probability, scaled visit gap, and a flag for whether the interval exists. The final visit has no outgoing interval, so its flag is zero. Positional encoding supplies visit order, while actual gaps capture irregular timing. Each complete path has a separate mass used for aggregation.
 
-## Inside an encoder block
+![State embedding and transition MLP contribute 32 dimensions each to a token, followed by positional encoding.](chart/token-embedding.png)
 
-Each path passes through **two pre-LayerNorm blocks**. Four attention heads each produce 16-dimensional features, then concatenate and project back to 64 dimensions.
+### Inside an encoder block
 
-![Two-row encoder block showing attention and FFN sublayers, each with a residual connection.](chart/encoder-block.png)
+Two pre-LayerNorm blocks contextualize each path independently. Four attention heads each use 16-dimensional queries, keys, and values. Their outputs are concatenated and projected back to width 64. The feed-forward network expands from 64 to 128 and returns to 64.
 
-The upper row ends at the first residual Add; the lower row continues through the FFN and second Add. Both additions preserve the token sequence shape.
+![Two pre-LayerNorm sublayers, one for self-attention and one for the feed-forward network, each with dropout and a residual connection.](chart/encoder-block.png)
 
-## Input and embedding
+**Patient aggregation.** Mean pooling gives one vector per path. Eight shared learned queries then use single-head cross-attention to read the patient's path vectors. Adding log path mass to the attention scores gives higher-mass paths a stronger prior. Queries are shared across patients, and every aggregation reads only the current patient's paths.
 
-Each patient supplies **candidate state paths, conditional transition probabilities, visit gaps, and full-path masses**. Shared state IDs provide a common cluster vocabulary across patients.
+**Edge-query decoder.** Each query identifies an interval and an ordered source–target state pair. One cross-attention block reads the eight patient summaries to produce 196 edge vectors. Both heads read those decoder features.
 
-For a path `1 -> 1 -> 2` at days `0, 4, 19`, each visit token combines:
+## Two objectives and three training methods
 
-![State embedding and transition MLP each produce 32 dimensions; concatenation produces a 64-dimensional token, followed by positional encoding.](chart/token-embedding.png)
+**OT reconstruction.** A shared `Linear(64, 1)` gives one logit per temporal edge. Normalizing the 49 logits jointly within each interval yields four `7 × 7` joint OT distributions. Training minimizes KL divergence from the reference OT matrices, averaging over intervals within each patient.
 
-The last visit uses `valid = 0`. Actual gaps preserve irregular sampling intervals. Full-path mass is stored separately and derived by Markov chaining of adjacent OT transitions. Marker profiles and coordinates provide biological context for interpretation.
+**Representative structure.** A separate `Linear(64, 1)` and sigmoid give one retention gate per temporal edge. For a complete path, the product of its edge gates is the soft retained fraction. Weighting this fraction by the original path mass gives its contribution to coverage. The complexity term penalizes the mean gate over positive-mass candidate edges.
 
-## From paths to patient summaries
+![Structure loss combines uncovered complete-path mass and an edge-complexity penalty.](charts/structure-objective.png)
 
-Mean pooling over visits produces one vector per path. **Single-head, mass-aware cross-attention** aggregates these vectors into `[S, 64]` patient summaries using shared learned queries. The summary capacity is denoted by `S`; the worked example uses `S = 2`.
+| Method | Starting point | Updates during structure training |
+| --- | --- | --- |
+| **A · Direct end-to-end** | Random initialization | Encoder, patient aggregator, decoder, structure head |
+| **B · Pretrain and freeze** | Best OT reconstruction checkpoint | Structure head only |
+| **C · Pretrain and fine-tune** | Same checkpoint as B | Encoder, patient aggregator, decoder, structure head |
 
-The decoder receives these summaries and temporal-edge queries identifying the source state, target state, interval position, and time gap. One cross-attention block, with LayerNorm, residuals, and an FFN, produces a 64-dimensional representation for each candidate edge.
+B and C first use the OT loss to update the shared network and OT head. They then start structure training with a new structure head. **A vs. C** tests the effect of OT pretraining under the same structure-training budget. **B vs. C** tests the effect of fine-tuning from the same checkpoint.
 
-| Worked example: two states, three visits | Shape |
-|---|---|
-| Eight paths entering the encoder | `[8, 3, 64]` |
-| Mean-pooled path vectors | `[8, 64]` |
-| Patient summaries | `[S, 64]`, example `[2, 64]` |
-| Decoder edge representations | `[8, 64]` |
+### One update per cohort pass
 
-## Two heads, two training stages
+Each of the nine patients contributes a loss divided by nine. Backpropagation accumulates those gradients with model weights fixed, then gradient clipping and one AdamW step complete the update.
 
-| Stage | Output and objective | Parameters updated |
-|---|---|---|
-| **1. Reconstruct OT** | Linear head + per-interval softmax; minimize KL divergence from original OT | Encoder, decoder, OT head |
-| **2. Extract representative structure** | Linear-sigmoid head; preserve path mass while limiting retained edges | Structure head; shared network frozen |
+![Each patient contributes a scaled gradient, followed by clipping and one optimizer step after all nine patients.](charts/patient-gradient-accumulation.png)
 
-The structure objective is:
+## From gates to a representative trajectory
 
-![Structure loss equals uncovered path mass plus lambda structure times edge complexity.](chart/structure-objective.png)
+Sweep the gate threshold from high to low over positive-mass edges. At each threshold, prune edges that cannot participate in a complete first-to-last-visit path. Measure coverage by summing the **original masses of fully retained paths**.
 
-![Coverage loss is the sum of original path masses weighted by one minus the product of retention gates along each path.](chart/coverage-loss.png)
+For each edge budget from 0 to 196, keep the highest coverage attainable within the budget. Average the resulting curves equally across patients and compare A, B, and C under the same rules. The figure uses hypothetical scores to illustrate the procedure.
 
-![Complexity loss is the mean retention gate over positive-mass candidate temporal edges.](chart/complexity-loss.png)
+![Illustrative edge-budget curve. At a budget of 30, a graph with 29 edges and 56% coverage qualifies, while a graph with 50 edges exceeds the budget.](charts/edge-budget-evaluation.png)
 
-Soft coverage uses the product of retention gates along each path. After training, gates select edges; incomplete fragments are removed. The highest-original-mass retained path defines the backbone, and its connected component supplies the branches. Retained and excluded path mass quantify the summary's fidelity.
+At a chosen operating budget, the highest-original-mass retained path becomes the backbone. The connected retained edges around it show branches and merges. Each node is a state at a specific visit.
 
-## Output: one backbone with important branches
-
-The diagram illustrates the intended output form. Nodes represent a state at a particular visit, so two nodes labeled state 2 can occupy different times.
-
-![Thousands of candidate paths pass through a Transformer Encoder Decoder to form one representative trajectory with a backbone and an important branch. State labels are illustrative.](chart/representative-trajectory.png)
-
-Each patient receives one trajectory graph, a designated backbone, and an edge table linking retained transitions to their original OT masses and learned gates. Comparisons use the same model and extraction rules across patients.
-
-
-
-
-
-
-
-
-
+![Conceptual output showing many weighted candidate paths compressed into a backbone with a branch.](chart/representative-trajectory.png)
