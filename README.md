@@ -44,19 +44,16 @@ The encoder processes each patient's weighted OT paths. The patient aggregator c
 
 ### Three training methods
 
-- **A · Direct end-to-end.** Train the shared network and structure head from scratch.
-- **B · Pretrain and freeze.** Reconstruct OT first, then freeze the shared network and train only the structure head.
-- **C · Pretrain and fine-tune.** Start from the same OT checkpoint as B and fine-tune the shared network with the structure head.
-
-| Module | A | B | C |
+| Module or setting | A · Direct end-to-end | B · Pretrain and freeze | C · Pretrain and fine-tune |
 | --- | --- | --- | --- |
+| Starting point | Random initialization | Best OT reconstruction checkpoint | Same checkpoint as B |
 | Encoder | Updated | Frozen | Updated |
 | Patient aggregator | Updated | Frozen | Updated |
 | Decoder | Updated | Frozen | Updated |
-| OT head | Unused | Inactive | Inactive |
-| Structure head | Updated | Updated | Updated |
+| Head 1 · OT reconstruction | Unused | Inactive | Inactive |
+| Head 2 · Representative structure | Updated | Updated | Updated |
 
-The table shows parameter updates during structure training. B and C update the shared network and OT head during pretraining. The benchmark compares how much complete-path mass each method retains at the same edge budget.
+The table shows **which parameters change during structure training**. Before that stage, B and C use Head 1 to pretrain the shared network and then initialize a fresh Head 2. During structure training, Head 2 reads decoder features directly. **A vs. C** tests the effect of OT pretraining under the same structure-training budget. **B vs. C** tests the effect of fine-tuning from the same checkpoint.
 
 ### Inside an encoder block
 
