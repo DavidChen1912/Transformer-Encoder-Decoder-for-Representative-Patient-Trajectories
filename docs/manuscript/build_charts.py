@@ -1,4 +1,4 @@
-"""Generate the standalone figures embedded in the OT-Transformer manuscript."""
+"""Generate the standalone figures for the manuscript and Transformer guide."""
 
 from pathlib import Path
 
@@ -217,6 +217,47 @@ def objective_figures():
             save(fig, name)
 
 
+
+def guide_figures():
+    """Generate the Transformer guide's module diagrams."""
+    (OUT / "transformer-guide").mkdir(parents=True, exist_ok=True)
+
+    fig, ax = canvas(10.5, 2.8, 12, 3.5)
+    card(ax, 2.1, 2.65, 3.8, .90, "8 learned summary queries", "[8, 64]  supplies queries", RUST, RUST_BG, size=11)
+    card(ax, 2.1, 1.30, 3.8, .90, "Mean-pooled path vectors", "[N, 64]  supplies keys and values", RUST, RUST_BG, size=11)
+    card(ax, 6.16, 1.98, 3.40, .96, "Mass-aware cross-attention", "Scores [8, N] + log path mass", RUST, RUST_BG, size=11)
+    card(ax, 10.09, 1.98, 3.22, .96, "Patient summaries", "[8, 64]", RUST, RUST_BG, size=11)
+    arrow(ax, (4.02, 2.65), (4.42, 2.20), BLUE)
+    arrow(ax, (4.02, 1.30), (4.42, 1.76), BLUE)
+    arrow(ax, (7.91, 1.98), (8.44, 1.98), BLUE)
+    save(fig, "transformer-guide/patient-aggregation")
+
+    yellow, yellow_bg = "#99700e", "#fff5cf"
+    fig, ax = canvas(10.5, 2.8, 12, 3.5)
+    card(ax, 2.1, 2.65, 3.8, .90, "Temporal-edge queries", "[196, 64]  one per possible edge", yellow, yellow_bg, size=11)
+    card(ax, 2.1, 1.30, 3.8, .90, "Patient summaries", "[8, 64]  supplies keys and values", RUST, RUST_BG, size=11)
+    card(ax, 6.16, 1.98, 3.40, .96, "Decoder block", "Cross-attention + FFN", yellow, yellow_bg, size=11)
+    card(ax, 10.09, 1.98, 3.22, .96, "Contextual edge features", "[196, 64]  input to both heads", yellow, yellow_bg, size=11)
+    arrow(ax, (4.02, 2.65), (4.42, 2.20), BLUE)
+    arrow(ax, (4.02, 1.30), (4.42, 1.76), BLUE)
+    arrow(ax, (7.91, 1.98), (8.44, 1.98), BLUE)
+    save(fig, "transformer-guide/edge-decoder")
+
+    fig, ax = canvas(10.5, 1.32, 12, 1.7)
+    steps = [
+        ("Edge features", "[196, 64]"),
+        ("Linear projection", "[196, 1] logits"),
+        ("Log-softmax", "[4, 49] across 49 pairs"),
+        ("Joint OT + KL", "[4, 7, 7] log probabilities"),
+    ]
+    xs = (1.43, 4.47, 7.51, 10.55)
+    for x, (title, shape) in zip(xs, steps):
+        card(ax, x, .86, 2.66, 1.05, title, shape, TEAL, TEAL_BG, size=11)
+    for left, right in zip(xs, xs[1:]):
+        arrow(ax, (left+1.37, .86), (right-1.37, .86), BLUE)
+    save(fig, "transformer-guide/ot-reconstruction")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     tensor_flow()
@@ -224,3 +265,4 @@ if __name__ == "__main__":
     gradient_accumulation()
     evaluation_curve()
     objective_figures()
+    guide_figures()
