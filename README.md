@@ -44,6 +44,8 @@ The Transformer encodes each patient's weighted paths and produces one feature v
 
 ### Three training methods
 
+We benchmark all three methods by comparing how much original path mass they retain at the same edge budgets.
+
 | Module or setting | A · Direct end-to-end | B · Pretrain and freeze | C · Pretrain and fine-tune |
 | --- | --- | --- | --- |
 | Starting point | Random initialization | Best OT reconstruction checkpoint | Same checkpoint as B |
