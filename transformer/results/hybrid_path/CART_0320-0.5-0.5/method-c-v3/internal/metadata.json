@@ -1,0 +1,145 @@
+{
+  "status": "completed",
+  "experiment": "method-c-v3",
+  "config": {
+    "data_dir": "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5",
+    "seed": 42,
+    "Dataset": {
+      "time_scale": 100
+    },
+    "Encoder": {
+      "state_dim": 32,
+      "transition_dim": 32,
+      "transition_hidden_dim": 32,
+      "n_heads": 4,
+      "encoder_layers": 2,
+      "ffn_dim": 128,
+      "dropout": 0.1,
+      "path_chunk_size": 256
+    },
+    "PatientAggregator": {
+      "summary_slots": 8,
+      "n_heads": 1,
+      "dropout": 0.1
+    },
+    "Decoder": {
+      "n_heads": 1,
+      "decoder_layers": 1,
+      "ffn_dim": 128,
+      "dropout": 0.1,
+      "gap_hidden_dim": 32
+    },
+    "train_ot_reconstruction": {
+      "optimizer": "adamw",
+      "learning_rate": 0.0003,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "max_epochs": 2000,
+      "gradient_clip": 1.0,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "target_max_interval_kl": null,
+      "scheduler": "none",
+      "model_root": "transformer/model/ot_reconstruction",
+      "results_root": "transformer/results/ot_reconstruction"
+    },
+    "train_frozen_path": {
+      "stage1_checkpoint": "transformer/model/ot_reconstruction/CART_0320-0.5-0.5/version1/best.pt",
+      "lambda_complexity": 0.3,
+      "initial_gate": 0.5,
+      "optimizer": "adamw",
+      "learning_rate": 0.001,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "gradient_clip": 1.0,
+      "max_epochs": 2000,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "model_root": "transformer/model/frozen_path",
+      "results_root": "transformer/results/frozen_path"
+    },
+    "train_ot_path": {
+      "lambda_complexity": 0.3,
+      "initial_gate": 0.5,
+      "optimizer": "adamw",
+      "learning_rate": 0.001,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "gradient_clip": 1.0,
+      "max_epochs": 2000,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "model_root": "transformer/model/ot_path",
+      "results_root": "transformer/results/ot_path"
+    },
+    "train_hybrid_path": {
+      "stage1_checkpoint": "transformer/model/ot_reconstruction/CART_0320-0.5-0.5/version1/best.pt",
+      "lambda_complexity": 0.3,
+      "initial_gate": 0.5,
+      "optimizer": "adamw",
+      "learning_rate": 0.001,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "gradient_clip": 1.0,
+      "max_epochs": 2000,
+      "eval_every": 1,
+      "early_stopping_patience": 100,
+      "early_stopping_min_delta": 1e-05,
+      "model_root": "transformer/model/hybrid_path",
+      "results_root": "transformer/results/hybrid_path"
+    }
+  },
+  "stage1_checkpoint": "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/model/ot_reconstruction/CART_0320-0.5-0.5/version1/best.pt",
+  "stage1_sha256": "d03974bb8a0382ff0e1483727cfe3f12031bccf64013e591093b844c96b53707",
+  "stage1_epoch": 1978,
+  "input_sha256": {
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/states.csv": "8904e6ef04d25686ffb0f1b5c3863ccb26428066c54ee27bc06c4c9108cf11b1",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1903/paths.csv": "ab5ae8155de46defe8f6e7f0eb1f35475b6b1aa699e9832a5672eb2c55597abe",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1904/paths.csv": "4382b6804586fcc09c30b2547e9d1bb748eab08bdb7276f094c26869836a68a1",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1905/paths.csv": "5c1d4c94ec126da6a0fb347b471ecde853a3226b1823f479a43fee23abbf8d6b",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1906/paths.csv": "eb5a418f0738cb5f3cfe50eca8250656dd9d149aafe9c97f4f5ecad9b6b49fda",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1907/paths.csv": "32dbfb25be9ade3031bcbc89788c7ac4ca8784bde316491e5f51629183bf4bfc",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1908/paths.csv": "ffd19966ee90d70c91876ff0df7218cb25eeb4d62c44c73a58ea25108f62cb07",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1909/paths.csv": "2ba0ce0fe39916e3b75488d50fcb573daf34ab4f7f7d432e77aa2a7c6fbe68b5",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1910/paths.csv": "9326883d23b5c9a26d13da9908cbdcef6f02d4eac0dc2914a2d4ccf419c37b97",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/ROS_CART1911/paths.csv": "3cc1c98bd4e38880648c9922ca4ea48c503cb2bb70e858133ea094e3c8e6b5a3",
+    "/h/460/jingweichen/academia-sinica/Transformer-Encoder-Decoder-for-Representative-Patient-Trajectories/transformer/data/CART_0320-0.5-0.5/metadata.json": "92ae8edbd113435765b800c976be5392412d753844dad5736c62886307f55f24"
+  },
+  "state_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "time_scale": 100,
+  "stop_reason": "early_stopping",
+  "best_epoch": 37,
+  "last_epoch": 127,
+  "best_metrics": {
+    "loss": 0.29999999867545235,
+    "soft_coverage": 1.0000000066227384,
+    "complexity": 0.9999999867545234
+  }
+}
