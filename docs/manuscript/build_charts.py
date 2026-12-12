@@ -235,7 +235,7 @@ def guide_figures():
     yellow, yellow_bg = "#99700e", "#fff5cf"
     fig, ax = canvas(10.5, 2.8, 12, 3.5)
     card(ax, 2.1, 2.65, 3.8, .90, "Temporal-edge queries", "[196, 64]  one per possible edge", yellow, yellow_bg, size=11)
-    card(ax, 2.1, 1.30, 3.8, .90, "Patient summaries", "[8, 64]  supplies keys and values", RUST, RUST_BG, size=11)
+    card(ax, 2.1, 1.30, 3.8, .90, "Patient summaries", "[8, 64]  supplies keys and values", yellow, yellow_bg, size=11)
     card(ax, 6.16, 1.98, 3.40, .96, "Decoder block", "Cross-attention + FFN", yellow, yellow_bg, size=11)
     card(ax, 10.09, 1.98, 3.22, .96, "Contextual edge features", "[196, 64]  input to both heads", yellow, yellow_bg, size=11)
     arrow(ax, (4.02, 2.65), (4.42, 2.20), BLUE)

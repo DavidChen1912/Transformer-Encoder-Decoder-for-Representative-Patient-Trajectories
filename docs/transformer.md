@@ -85,6 +85,8 @@ For each edge budget from 0 to 196, keep the highest coverage attainable within 
 
 ![Illustrative edge-budget curve. At a budget of 30, a graph with 29 edges and 56% coverage qualifies, while a graph with 50 edges exceeds the budget.](charts/edge-budget-evaluation.png)
 
+## Illustrative output · A representative backbone with branches
+
 At a chosen operating budget, the highest-original-mass retained path becomes the backbone. The connected retained edges around it show branches and merges. Each node is a state at a specific visit.
 
 ![Conceptual output showing many weighted candidate paths compressed into a backbone with a branch.](chart/representative-trajectory.png)
