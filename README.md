@@ -40,7 +40,7 @@ For each patient, solve OT between adjacent observed visits. The resulting popul
 
 ![Shared encoder, patient aggregator, decoder, and two task heads. Solid arrows show forward routes and dashed arrows show which modules receive gradients.](docs/charts/tensor-flow.png)
 
-The encoder processes each patient's weighted OT paths. The patient aggregator combines path vectors using their masses, and the decoder produces one representation per candidate transition. The OT head reconstructs adjacent transport matrices, and the structure head scores edges for the representative graph.
+The Transformer encodes each patient's weighted paths and produces one feature vector per candidate transition. The two heads use those features to reconstruct OT matrices or score edges for the representative graph.
 
 ### Three training methods
 
@@ -53,7 +53,7 @@ The encoder processes each patient's weighted OT paths. The patient aggregator c
 | Head 1 · OT reconstruction | Unused | Inactive | Inactive |
 | Head 2 · Representative structure | Updated | Updated | Updated |
 
-The table shows **which parameters change during structure training**. Before that stage, B and C use Head 1 to pretrain the shared network and then initialize a fresh Head 2. During structure training, Head 2 reads decoder features directly. **A vs. C** tests the effect of OT pretraining under the same structure-training budget. **B vs. C** tests the effect of fine-tuning from the same checkpoint.
+The table shows updates during **structure training**. **A vs. C** tests the effect of OT pretraining, and **B vs. C** tests the effect of fine-tuning from the same checkpoint.
 
 ### Inside an encoder block
 
