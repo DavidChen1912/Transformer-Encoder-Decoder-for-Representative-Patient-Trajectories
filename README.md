@@ -40,23 +40,22 @@ For each patient, solve OT between adjacent observed visits. The resulting popul
 
 ![Shared encoder, patient aggregator, decoder, and two task heads. Solid arrows show forward routes and dashed arrows show which modules receive gradients.](docs/charts/tensor-flow.png)
 
-The encoder processes each patient's weighted OT paths. The patient aggregator combines path vectors using their masses, and the decoder produces one representation per candidate transition. The OT head reconstructs adjacent transport matrices, and the structure head scores edges for the representative graph.
+The Transformer encodes each patient's weighted paths and produces one feature vector per candidate transition. The two heads use those features to reconstruct OT matrices or score edges for the representative graph.
 
 ### Three training methods
 
-- **A · Direct end-to-end.** Train the shared network and structure head from scratch.
-- **B · Pretrain and freeze.** Reconstruct OT first, then freeze the shared network and train only the structure head.
-- **C · Pretrain and fine-tune.** Start from the same OT checkpoint as B and fine-tune the shared network with the structure head.
+We benchmark all three methods by comparing how much original path mass they retain at the same edge budgets.
 
-| Module | A | B | C |
+| Module or setting | A · Direct end-to-end | B · Pretrain and freeze | C · Pretrain and fine-tune |
 | --- | --- | --- | --- |
+| Starting point | Random initialization | Best OT reconstruction checkpoint | Same checkpoint as B |
 | Encoder | Updated | Frozen | Updated |
 | Patient aggregator | Updated | Frozen | Updated |
 | Decoder | Updated | Frozen | Updated |
-| OT head | Unused | Inactive | Inactive |
-| Structure head | Updated | Updated | Updated |
+| Head 1 · OT reconstruction | Unused | Inactive | Inactive |
+| Head 2 · Representative structure | Updated | Updated | Updated |
 
-The table shows parameter updates during structure training. B and C update the shared network and OT head during pretraining. The benchmark compares how much complete-path mass each method retains at the same edge budget.
+The table shows updates during **structure training**. **A vs. C** tests the effect of OT pretraining, and **B vs. C** tests the effect of fine-tuning from the same checkpoint.
 
 ### Inside an encoder block
 
